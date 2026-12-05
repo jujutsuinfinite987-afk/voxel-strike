@@ -1,0 +1,45 @@
+VOXEL STRIKE - EDICAO TRINCHEIRAS (armas do TaCZ)
+1) Abra index.html (precisa de internet so para o three.js). Tudo do TaCZ (modelos, animacoes, texturas, sons) vai dentro de /tz e carrega SEM servidor.
+2) Menu > LOADOUT: escolha primaria/secundaria (70 armas) e anexos (mira, cano, empunhadura, laser, coronha, carregador). Os stats mudam com os anexos.
+3) PC: WASD, mouse, clique=atirar, dir.=mirar, R recarga, F inspecionar, 1/2/Q trocar arma, Shift correr, C agachar, G granada, B modo de tiro, V zoom da mira.
+   Celular: joystick esquerdo, botoes na direita (MIRA, GRANADA, AGACH, CORRER, MODO, ZOOM).
+4) Skins: skins.js (acrescentei Soldado Cinza e Tommy).
+5) Para regerar os assets a partir do .jar: python3 build.py (veja build.py na pasta acima).
+
+--- ATUALIZACAO: tela de carregamento + modo offline ---
+- Ao abrir, aparece uma tela de carregamento que baixa TUDO (jogo, 70 armas, skins, three.js) para o cache do navegador. So demora na 1a vez; depois abre direto e funciona sem internet.
+- IMPORTANTE: o cache offline (Service Worker) so funciona via http/https, NAO abrindo o index.html direto do arquivo (file://). Opcoes: hospedar (GitHub Pages/Netlify) ou rodar na pasta:  python3 -m http.server 8000  e abrir http://localhost:8000
+- No celular, depois de aberto 1x online, use "Adicionar a tela inicial" para virar app em tela cheia.
+- Se adicionar/remover arquivos, rode: python3 gerar_assets.py (atualiza a lista e renova o cache).
+
+--- MELHORIAS DE ARMAS / ANIMACOES ---
+- Granada: modelo 3D low-poly com pino e alavanca separados; ao tocar em GRANADA, a mao prepara, solta o pino e arremessa. A contagem diminui no momento do lancamento.
+- Loadout: catalogo com busca e filtros, pre-visualizacao 3D da arma e dos anexos selecionados. Arraste sobre a arma para girar; use a roda do mouse para aproximar/afastar. No celular, arraste a lista para rolar e arraste o modelo para girar.
+- Desempenho: a pre-visualizacao reutiliza o renderizador 3D do jogo e descarta a geometria anterior ao trocar de arma.
+- Animacoes: duracao inferida dos keyframes quando o arquivo nao informa animation_length, amostragem segura e transicao curta entre poses.
+- Maos: os bracos ligados aos pontos das maos usam as dimensoes do encaixe do modelo da arma para evitar proporcoes desalinhadas.
+
+CORREÇÃO DOS ENCAIXES DE BRAÇO POR ARMA (VERSÃO ATUAL)
+- Cada arma usa os próprios ossos TaCZ lefthand_pos e righthand_pos e os respectivos ossos-pais de animação.
+- A posição local e as dimensões do braço são extraídas do cubo de referência de cada modelo, sem deslocamentos globais compartilhados.
+- Os braços continuam filhos dos pontos de mão originais; por isso acompanham as poses específicas de idle, saque, recarga e inspeção de cada arma.
+- A M870 não possui cubo de referência nesses dois pontos; para ela é usado somente o fallback de compatibilidade do montador original.
+- O cache offline foi atualizado para impedir o reaproveitamento da versão anterior.
+
+--- CORREÇÃO DAS MÃOS (igual ao TaCZ) ---
+- BUG PRINCIPAL: ossos sem rotação base (lefthand/righthand etc.) usavam ordem de Euler XYZ em vez de ZYX; os braços giravam errado. Agora todos usam ZYX.
+- Rotação de animação agora é composta como no TaCZ: rotação base x rotação da animação (quaternions), em vez de somar ângulos.
+- Braço refeito como no TaCZ: braço vanilla (Steve/Alex) na origem do osso lefthand_pos/righthand_pos, ombro no pivô e mão em +y, com camada de manga e a escala 1.5 das animações. Não depende mais do cubo-placeholder.
+- skins.js tinha vírgula dupla que quebrava a lista de skins.
+- Cache offline renovado (rode gerar_assets.py se mexer em arquivos).
+
+--- LOADOUT REFEITO ---
+- Layout em 3 colunas: lista de armas | visualização 3D | acessórios.
+- A pré-visualização mostra só a arma (sem braços/mãos) e gira devagar; arraste para girar, roda do mouse ou pinça para zoom.
+- Cada arma mostra apenas os slots que ela aceita (mira, boca/cano, empunhadura, laser, coronha, carregador). Toque no slot para abrir a lista de peças ou use as setas ‹ › para trocar rápido; a peça aparece na hora no modelo.
+- Barras de status (dano, cadência, carregador, precisão, estabilidade, peso) com setas ▲▼ comparando com a arma sem acessórios.
+- O enquadramento não pula mais ao trocar peças (peças escondidas não entram mais no cálculo do centro).
+
+--- ATUALIZAÇÃO NÃO APARECIA (cache) ---
+- O service worker antigo servia index.html/game.js do cache para sempre. Agora arquivos do jogo (html/js) usam rede primeiro e só os modelos/skins pesados usam cache; a página recarrega sozinha uma vez quando a nova versão assume.
+- Se ainda aparecer o layout antigo: feche a aba, abra de novo e recarregue 2 vezes; se persistir, limpe os dados do site localhost nas configurações do navegador.
