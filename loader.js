@@ -33,7 +33,7 @@ async function prepare(){
   step('Iniciando motor 3D');if(!inited)init();
   AC=new(window.AudioContext||window.webkitAudioContext)();NB=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);{const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
   step('Preparando suas armas');await equipAll();WS.forEach(w=>w.skin=cfg.skin);
-  step('Criando soldados');await makeBots();const q=spawnPos(bots,0);Pl.x=q[0];Pl.z=q[1];Pl.y=0;Pl.hp=100;Pl.ar=50;
+  step('Criando soldados');await makeBots();const q=spawnPos(bots,0);Pl.x=q[0];Pl.z=q[1];Pl.y=hgt(q[0],q[1]);Pl.vy=0;Pl.hp=100;Pl.ar=50;
   step('Pronto!');bar.style.width='100%';
  }catch(e){console.error(e);txt.textContent='Pronto (carregamento parcial).'}
  setTimeout(done,400)}
