@@ -106,3 +106,16 @@ CORREÇÃO DOS ENCAIXES DE BRAÇO POR ARMA (VERSÃO ATUAL)
 - Mais elementos ambientais e de exploração: até 64 árvores, 155 rochas, 38 poças e oito pontos de suprimentos.
 - A tela final tem prioridade de interação e os botões têm área de toque dedicada.
 - Texturas: os PNGs locais em sprites/blocks continuam sendo pixel-art original do projeto; nenhum arquivo oficial de Minecraft foi copiado. Consulte TEXTURAS-LICENCA.txt para fontes CC0 pesquisadas, política oficial da Mojang/Microsoft e status exato dos arquivos incluídos.
+
+
+--- MODO ONLINE P2P (PeerJS / WebRTC) ---
+- Menu principal > ONLINE · 1v1 / 2v2.
+- O HOST escolhe 1v1 (2 jogadores) ou 2v2 (4 jogadores), cria a sala e compartilha o código VS-XXXXXX.
+- Os outros jogadores informam o nome, digitam o código e tocam em ENTRAR. O host inicia quando todas as vagas estiverem ocupadas.
+- Times são balanceados automaticamente por vaga: host no Lado A; vagas 2 e 4 no Lado B; vaga 3 no Lado A.
+- Durante a partida, os jogadores veem os avatares, posição, direção da mira, caminhada/corrida/agachamento, arma equipada, disparos, recargas, granadas, vida, mortes, respawns, bandeiras e placar dos outros participantes.
+- O host controla a simulação de dano, o placar, as bandeiras e o cronômetro. O HUD online lista nome, time, arma, ação e vida de cada participante.
+- Requer internet, WebRTC e contexto seguro (HTTPS). Para jogar de aparelhos diferentes pela internet, publique a pasta em um endereço HTTPS (por exemplo, GitHub Pages ou Netlify); localhost serve para testes locais.
+- PeerJS Cloud faz apenas a sinalização inicial; depois os dados seguem diretamente entre os aparelhos via WebRTC. Algumas redes móveis/roteadores com NAT restritivo podem exigir um servidor TURN próprio; nesse caso a sala pode conectar mas o canal P2P falhar.
+- O código da sala identifica a conexão, não é uma conta nem um servidor dedicado. O host precisa manter o jogo aberto até terminar a partida. Não há matchmaking público nem gravação de partidas.
+- PeerJS é carregado sob demanda pela CDN na versão 1.5.5; o modo offline continua funcionando sem carregar PeerJS.
