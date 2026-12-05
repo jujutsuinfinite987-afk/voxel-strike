@@ -59,7 +59,7 @@ const hit=(k)=>{const h=$('#hit');h.style.opacity=1;h.style.color=k==2?'#ff0':k=
 function tex(fn,rep){const c=document.createElement('canvas');c.width=c.height=32;fn(c.getContext('2d'));const t=new T.CanvasTexture(c);t.magFilter=T.NearestFilter;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rep,rep);return t}
 const noise=(g,n,a)=>{for(let i=0;i<n;i++){g.fillStyle=`rgba(0,0,0,${Math.random()*a})`;g.fillRect(Math.random()*32|0,Math.random()*32|0,2,2)}};
 function buildWorld(){
- scene.background=new T.Color(0x87908e);scene.fog=new T.Fog(0x74796f,28,108);scene.add(new T.HemisphereLight(0xd4d9d2,0x43372b,1.02));const sun=new T.DirectionalLight(0xe0d0b6,.68);sun.position.set(30,60,20);scene.add(sun);
+ scene.background=new T.Color(0x87908e);/* Fog distante com tom de terra úmida: evita que a parte baixa das trincheiras vire um plano cinza/branco. */scene.fog=new T.Fog(0x5d5142,46,168);scene.add(new T.HemisphereLight(0xd4d9d2,0x43372b,1.02));const sun=new T.DirectionalLight(0xe0d0b6,.68);sun.position.set(30,60,20);scene.add(sun);
  // Textura ambiental de solo molhado: sem alterar colisões ou geometria do mapa.
  const groundCanvas=document.createElement('canvas');groundCanvas.width=groundCanvas.height=256;const gg=groundCanvas.getContext('2d');gg.fillStyle='#594633';gg.fillRect(0,0,256,256);let gs=137;const grnd=()=>((gs=(gs*16807)%2147483647)/2147483647);
 // Camadas de terra: manchas largas, sulcos suaves e grãos de lama para evitar o piso cinza e liso.
@@ -77,6 +77,17 @@ const wetGround=new T.CanvasTexture(groundCanvas);wetGround.wrapS=wetGround.wrap
  MAP.forEach((r,j)=>[...r].forEach((c,i)=>{if(c!='t')(cells[c]=cells[c]||[]).push([i,j])}));
  for(const[ch,L]of Object.entries(cells)){const hh=HT[ch],sc=ch=='p'?.35:ch=='x'||ch=='w'?.5:1,im=new T.InstancedMesh(new T.BoxGeometry(CS*sc,hh,CS*sc),new T.MeshLambertMaterial({map:MT[ch][0]}),L.length),m4=new T.Matrix4(),cc=new T.Color();
   L.forEach((c,n)=>{m4.setPosition((c[0]+.5)*CS,hh/2,(c[1]+.5)*CS);im.setMatrixAt(n,m4);im.setColorAt(n,cc.set(MT[ch][1]).multiplyScalar(.85+Math.random()*.15))});scene.add(im)}
+ // Piso dedicado para o fundo das trincheiras. As células 't' não têm bloco vertical;
+ // sem este revestimento ficavam dependentes apenas do plano global e da névoa distante.
+ const trenchCanvas=document.createElement('canvas');trenchCanvas.width=trenchCanvas.height=128;const tg=trenchCanvas.getContext('2d');
+ tg.fillStyle='#503b2a';tg.fillRect(0,0,128,128);let tsd=557;const trnd=()=>((tsd=(tsd*16807)%2147483647)/2147483647);
+ for(let i=0;i<34;i++){const x=trnd()*128,y=trnd()*128,r=5+trnd()*20,g=tg.createRadialGradient(x,y,1,x,y,r),dark=trnd()>.45;g.addColorStop(0,dark?'rgba(25,22,17,.52)':'rgba(139,100,61,.34)');g.addColorStop(1,'rgba(65,47,31,0)');tg.fillStyle=g;tg.beginPath();tg.ellipse(x,y,r,r*(.35+trnd()*.5),trnd()*Math.PI,0,Math.PI*2);tg.fill()}
+ for(let i=0;i<760;i++){const v=trnd();tg.fillStyle=v>.52?`rgba(18,17,14,${.08+trnd()*.20})`:`rgba(180,132,79,${.04+trnd()*.12})`;tg.fillRect(trnd()*128,trnd()*128,1+trnd()*4,1+trnd()*3)}
+ for(let i=0;i<9;i++){const x=trnd()*128,y=trnd()*128;tg.strokeStyle=`rgba(28,24,18,${.18+trnd()*.16})`;tg.lineWidth=2+trnd()*2;tg.beginPath();tg.moveTo(x,y);tg.quadraticCurveTo(x+trnd()*24-12,y+trnd()*10-5,x+trnd()*38-19,y+trnd()*16-8);tg.stroke()}
+ const trenchTex=new T.CanvasTexture(trenchCanvas);trenchTex.wrapS=trenchTex.wrapT=T.RepeatWrapping;trenchTex.magFilter=T.NearestFilter;trenchTex.minFilter=T.LinearMipmapLinearFilter;trenchTex.generateMipmaps=true;trenchTex.encoding=T.sRGBEncoding;
+ const trenchCells=[];MAP.forEach((row,j)=>[...row].forEach((ch,i)=>{if(ch==='t'||ch==='a'||ch==='b'||ch==='d')trenchCells.push([i,j,HT[ch]||0])}));
+ if(trenchCells.length){const fg=new T.PlaneGeometry(CS-.035,CS-.035);fg.rotateX(-Math.PI/2);/* Basic mantém a lama colorida mesmo sob iluminação/n névoa forte. */const fm=new T.MeshBasicMaterial({map:trenchTex,color:0xffffff,side:T.DoubleSide,fog:true});const floors=new T.InstancedMesh(fg,fm,trenchCells.length),mx=new T.Matrix4(),q=new T.Quaternion(),scv=new T.Vector3(1,1,1),ccv=new T.Color();
+  trenchCells.forEach(([i,j,h],n)=>{q.setFromAxisAngle(new T.Vector3(0,1,0),Math.floor(trnd()*4)*Math.PI/2);mx.compose(new T.Vector3((i+.5)*CS,h+.026,(j+.5)*CS),q,scv);floors.setMatrixAt(n,mx);floors.setColorAt(n,ccv.setScalar(.9+trnd()*.12))});floors.instanceMatrix.needsUpdate=true;if(floors.instanceColor)floors.instanceColor.needsUpdate=true;scene.add(floors)}
  window.TR=[];MAP.forEach((r,j)=>[...r].forEach((c,i)=>{if(c=='t')TR.push([(i+.5)*CS,(j+.5)*CS])}));
  // Poças decorativas transparentes, achatadas e sem colisão/obstrução.
  const pc=document.createElement('canvas');pc.width=pc.height=64;const pg=pc.getContext('2d'),pgr=pg.createRadialGradient(32,32,5,32,32,31);pgr.addColorStop(0,'rgba(35,48,52,.55)');pgr.addColorStop(.68,'rgba(48,59,60,.28)');pgr.addColorStop(1,'rgba(48,59,60,0)');pg.fillStyle=pgr;pg.fillRect(0,0,64,64);const puddleTex=new T.CanvasTexture(pc);let puddles=0;for(let tries=0;tries<260&&puddles<24;tries++){const i=2+(Math.random()*(MW-4)|0),j=2+(Math.random()*(MH-4)|0);if(MAP[j][i]!=='.')continue;const x=(i+.5)*CS,z=(j+.5)*CS,y=hgt(x,z)+.018,m=new T.Mesh(new T.CircleGeometry(.46+Math.random()*.35,12),new T.MeshBasicMaterial({map:puddleTex,transparent:true,opacity:.62,depthWrite:false,side:T.DoubleSide}));m.rotation.x=-Math.PI/2;m.rotation.z=Math.random()*Math.PI;m.scale.set(1.55,.68,1);m.position.set(x,y,z);scene.add(m);puddles++}
@@ -338,15 +349,27 @@ async function grid(){const Gd=$('#grid');Gd.innerHTML='';for(const s of SKINS_D
  const g=c.getContext('2d'),k=sk.c.width/64,Dd=(a,b,w,h,x,y)=>g.drawImage(sk.c,a*k,b*k,w*k,h*k,x,y,w,h);Dd(8,8,8,8,4,0);Dd(40,8,8,8,4,0);Dd(20,20,8,12,4,8);Dd(44,20,4,12,0,8);Dd(36,52,4,12,12,8);Dd(4,20,4,12,4,20);Dd(20,52,4,12,8,20);
  d.append(c,s.name+(sk.c.width>64?' HD':''));d.onclick=()=>{cfg.skin=s.id;grid()};Gd.append(d)}}
 $('#up').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{const im=await imgLoad(r.result),s={id:'u'+Date.now(),name:f.name.replace(/\.png$/i,'').slice(0,12),src:r.result,slim:$('#slim').checked,hd:im.width>64};SKINS_DB.push(s);cfg.skin=s.id;grid()};r.readAsDataURL(f)};
-// Controle de maximizar/restaurar disponível no menu, loadout, skins, ajustes e partida.
+// Tela cheia compartilhada: o botão MAXIMIZAR usa a mesma chamada acionada por JOGAR.
 const screenBtn=$('#screenBtn');
 function fullscreenActive(){return !!(document.fullscreenElement||document.webkitFullscreenElement)}
-function syncScreenBtn(){if(!screenBtn)return;const active=fullscreenActive(),playing=!$('#ui').hidden;screenBtn.textContent=playing?'⛶':(active?'RESTAURAR':'⛶ MAXIMIZAR');screenBtn.setAttribute('aria-label',active?'Restaurar tamanho da tela':'Maximizar tela');screenBtn.title=screenBtn.getAttribute('aria-label')}
-async function toggleScreenSize(){try{if(fullscreenActive()){if(document.exitFullscreen)await document.exitFullscreen();else if(document.webkitExitFullscreen)document.webkitExitFullscreen()}else{const el=document.documentElement;if(el.requestFullscreen)await el.requestFullscreen();else if(el.webkitRequestFullscreen)el.webkitRequestFullscreen();try{if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('landscape')}catch(e){}}}catch(e){}syncScreenBtn()}
+async function enterAppFullscreen(){
+ const root=document.documentElement;
+ // Manter exatamente a API usada pelo botão JOGAR, com fallback WebKit para navegadores móveis antigos.
+ if(root.requestFullscreen)await root.requestFullscreen();
+ else if(root.webkitRequestFullscreen)root.webkitRequestFullscreen();
+ try{if(window.screen&&screen.orientation&&screen.orientation.lock)await screen.orientation.lock('landscape')}catch(e){}
+}
+async function leaveAppFullscreen(){
+ if(document.exitFullscreen)await document.exitFullscreen();
+ else if(document.webkitExitFullscreen)document.webkitExitFullscreen();
+ try{if(window.screen&&screen.orientation&&screen.orientation.unlock)screen.orientation.unlock()}catch(e){}
+}
+function syncScreenBtn(){if(!screenBtn)return;const active=fullscreenActive();screenBtn.textContent=active?'▁ MINIMIZAR':'⛶ MAXIMIZAR';screenBtn.setAttribute('aria-label',active?'Minimizar/restaurar a tela':'Maximizar a tela');screenBtn.title=screenBtn.getAttribute('aria-label');screenBtn.dataset.fullscreen=active?'on':'off'}
+async function toggleScreenSize(){try{if(fullscreenActive())await leaveAppFullscreen();else await enterAppFullscreen()}catch(e){console.warn('Tela cheia indisponível neste navegador:',e)}finally{syncScreenBtn()}}
 if(screenBtn){screenBtn.addEventListener('click',toggleScreenSize);document.addEventListener('fullscreenchange',syncScreenBtn);document.addEventListener('webkitfullscreenchange',syncScreenBtn);syncScreenBtn()}
 $('#bPlay').onclick=async()=>{const b=$('#bPlay'),t0=b.textContent;if(!window.__loaded)b.textContent='CARREGANDO ARMAS...';if(!inited)init();
  if(AC&&AC.state=='suspended')AC.resume();if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();NB=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
- try{await document.documentElement.requestFullscreen();screen.orientation.lock('landscape')}catch(e){}
+ try{await enterAppFullscreen()}catch(e){console.warn('Não foi possível ativar tela cheia ao iniciar:',e)}
  try{if(!WS[0]||WS[0].id!=cfg.ld.p.id||WS[1].id!=cfg.ld.s.id||JSON.stringify(WS[0].sel)!=JSON.stringify(cfg.ld.p.att)||JSON.stringify(WS[1].sel)!=JSON.stringify(cfg.ld.s.att)||WS[0].skin!=cfg.skin){await equipAll();WS.forEach(w=>w.skin=cfg.skin)}}catch(e){b.textContent='ERRO: '+e.message;return}
  if(!bots.length||bots.length!=cfg.bots){await makeBots();const p=spawnPos(bots,0);Pl.x=p[0];Pl.z=p[1];Pl.y=0;Pl.hp=100;Pl.ar=50}
  b.textContent='CONTINUAR';menu.hidden=true;ui.hidden=false;syncScreenBtn();run=true;clock.getDelta()};
