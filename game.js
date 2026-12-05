@@ -59,9 +59,14 @@ const hit=(k)=>{const h=$('#hit');h.style.opacity=1;h.style.color=k==2?'#ff0':k=
 function tex(fn,rep){const c=document.createElement('canvas');c.width=c.height=32;fn(c.getContext('2d'));const t=new T.CanvasTexture(c);t.magFilter=T.NearestFilter;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rep,rep);return t}
 const noise=(g,n,a)=>{for(let i=0;i<n;i++){g.fillStyle=`rgba(0,0,0,${Math.random()*a})`;g.fillRect(Math.random()*32|0,Math.random()*32|0,2,2)}};
 function buildWorld(){
- scene.background=new T.Color(0x707a7d);scene.fog=new T.Fog(0x707a7d,11,54);scene.add(new T.HemisphereLight(0xc9d5d6,0x413a31,.95));const sun=new T.DirectionalLight(0xd8d4c9,.52);sun.position.set(30,60,20);scene.add(sun);
+ scene.background=new T.Color(0x87908e);scene.fog=new T.Fog(0x74796f,28,108);scene.add(new T.HemisphereLight(0xd4d9d2,0x43372b,1.02));const sun=new T.DirectionalLight(0xe0d0b6,.68);sun.position.set(30,60,20);scene.add(sun);
  // Textura ambiental de solo molhado: sem alterar colisões ou geometria do mapa.
- const groundCanvas=document.createElement('canvas');groundCanvas.width=groundCanvas.height=128;const gg=groundCanvas.getContext('2d');gg.fillStyle='#51483e';gg.fillRect(0,0,128,128);let gs=137;const grnd=()=>((gs=(gs*16807)%2147483647)/2147483647);for(let i=0;i<1450;i++){const v=grnd();gg.fillStyle=v>.52?`rgba(19,24,25,${.035+grnd()*.12})`:`rgba(177,151,111,${.025+grnd()*.08})`;gg.fillRect(grnd()*128,grnd()*128,1+grnd()*5,1+grnd()*2)}for(let i=0;i<22;i++){const x=grnd()*128,y=grnd()*128,r=4+grnd()*18,rg=gg.createRadialGradient(x,y,1,x,y,r);rg.addColorStop(0,'rgba(22,29,31,.34)');rg.addColorStop(.72,'rgba(35,39,38,.12)');rg.addColorStop(1,'rgba(35,39,38,0)');gg.fillStyle=rg;gg.beginPath();gg.ellipse(x,y,r,r*(.3+grnd()*.35),grnd()*Math.PI,0,Math.PI*2);gg.fill()}const wetGround=new T.CanvasTexture(groundCanvas);wetGround.wrapS=wetGround.wrapT=T.RepeatWrapping;wetGround.repeat.set(MW/3,MH/3);wetGround.magFilter=T.LinearFilter;wetGround.minFilter=T.LinearMipmapLinearFilter;wetGround.generateMipmaps=true;wetGround.anisotropy=Math.min(ren.capabilities.getMaxAnisotropy(),4);
+ const groundCanvas=document.createElement('canvas');groundCanvas.width=groundCanvas.height=256;const gg=groundCanvas.getContext('2d');gg.fillStyle='#594633';gg.fillRect(0,0,256,256);let gs=137;const grnd=()=>((gs=(gs*16807)%2147483647)/2147483647);
+// Camadas de terra: manchas largas, sulcos suaves e grãos de lama para evitar o piso cinza e liso.
+for(let i=0;i<78;i++){const x=grnd()*256,y=grnd()*256,r=8+grnd()*34,rg=gg.createRadialGradient(x,y,1,x,y,r);const dark=grnd()>.48;rg.addColorStop(0,dark?'rgba(27,25,20,.40)':'rgba(173,132,83,.28)');rg.addColorStop(.72,dark?'rgba(42,35,27,.19)':'rgba(145,112,72,.13)');rg.addColorStop(1,'rgba(70,55,38,0)');gg.fillStyle=rg;gg.beginPath();gg.ellipse(x,y,r,r*(.28+grnd()*.45),grnd()*Math.PI,0,Math.PI*2);gg.fill()}
+for(let i=0;i<2600;i++){const v=grnd();gg.fillStyle=v>.58?`rgba(23,24,21,${.045+grnd()*.17})`:`rgba(190,151,100,${.025+grnd()*.11})`;gg.fillRect(grnd()*256,grnd()*256,1+grnd()*5,1+grnd()*3)}
+for(let i=0;i<36;i++){const x=grnd()*256,y=grnd()*256;gg.strokeStyle=`rgba(27,27,23,${.10+grnd()*.12})`;gg.lineWidth=1+grnd()*2;gg.beginPath();gg.moveTo(x,y);gg.quadraticCurveTo(x+grnd()*14-7,y+grnd()*8-4,x+grnd()*30-15,y+grnd()*18-9);gg.stroke()}
+const wetGround=new T.CanvasTexture(groundCanvas);wetGround.wrapS=wetGround.wrapT=T.RepeatWrapping;wetGround.repeat.set(MW/2.4,MH/2.4);wetGround.magFilter=T.LinearFilter;wetGround.minFilter=T.LinearMipmapLinearFilter;wetGround.generateMipmaps=true;wetGround.encoding=T.sRGBEncoding;wetGround.anisotropy=Math.min(ren.capabilities.getMaxAnisotropy(),4);
  const mud=tex(g=>{g.fillStyle='#514234';g.fillRect(0,0,32,32);noise(g,90,.3);g.fillStyle='#30271f';for(let i=0;i<8;i++)g.fillRect(Math.random()*30|0,Math.random()*30|0,3,2)},1),
  bag=tex(g=>{g.fillStyle='#8a7a55';g.fillRect(0,0,32,32);g.fillStyle='#5e5238';for(let y=0;y<32;y+=8){g.fillRect(0,y,32,1);for(let x=(y/8%2)*8;x<32;x+=16)g.fillRect(x,y,1,8)}noise(g,50,.2)},1),
  wood=tex(g=>{g.fillStyle='#6a5030';g.fillRect(0,0,32,32);g.fillStyle='#3e2e1a';for(let x=0;x<32;x+=8)g.fillRect(x,0,1,32);noise(g,40,.2)},1),
@@ -75,6 +80,25 @@ function buildWorld(){
  window.TR=[];MAP.forEach((r,j)=>[...r].forEach((c,i)=>{if(c=='t')TR.push([(i+.5)*CS,(j+.5)*CS])}));
  // Poças decorativas transparentes, achatadas e sem colisão/obstrução.
  const pc=document.createElement('canvas');pc.width=pc.height=64;const pg=pc.getContext('2d'),pgr=pg.createRadialGradient(32,32,5,32,32,31);pgr.addColorStop(0,'rgba(35,48,52,.55)');pgr.addColorStop(.68,'rgba(48,59,60,.28)');pgr.addColorStop(1,'rgba(48,59,60,0)');pg.fillStyle=pgr;pg.fillRect(0,0,64,64);const puddleTex=new T.CanvasTexture(pc);let puddles=0;for(let tries=0;tries<260&&puddles<24;tries++){const i=2+(Math.random()*(MW-4)|0),j=2+(Math.random()*(MH-4)|0);if(MAP[j][i]!=='.')continue;const x=(i+.5)*CS,z=(j+.5)*CS,y=hgt(x,z)+.018,m=new T.Mesh(new T.CircleGeometry(.46+Math.random()*.35,12),new T.MeshBasicMaterial({map:puddleTex,transparent:true,opacity:.62,depthWrite:false,side:T.DoubleSide}));m.rotation.x=-Math.PI/2;m.rotation.z=Math.random()*Math.PI;m.scale.set(1.55,.68,1);m.position.set(x,y,z);scene.add(m);puddles++}
+ // Sprites originais de ambiente: decoração visual, sem colisão e sem modificar rotas ou cobertura.
+ const envLoader=new T.TextureLoader(),envTex={};
+ function addEnvSprite(file,x,z,w,h,flat=false,rot=0){
+  if(!envTex[file])envTex[file]=envLoader.load('sprites/'+file+'.png',t=>{t.encoding=T.sRGBEncoding;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true},undefined,()=>{});
+  const mat=new T.MeshBasicMaterial({map:envTex[file],transparent:true,alphaTest:.12,side:T.DoubleSide,depthWrite:false});
+  const m=new T.Mesh(new T.PlaneGeometry(w,h),mat);
+  if(flat){m.rotation.x=-Math.PI/2;m.rotation.z=rot;m.position.set(x,hgt(x,z)+.035,z)}
+  else{m.position.set(x,hgt(x,z)+h/2,z);m.rotation.y=rot;m.onBeforeRender=(renderer,sc,camera)=>{m.rotation.y=Math.atan2(camera.position.x-m.position.x,camera.position.z-m.position.z)}}
+  scene.add(m);return m
+ }
+ let es=941;const er=()=>((es=(es*16807)%2147483647)/2147483647);
+ const land=[];
+ for(let j=2;j<MH-2;j++)for(let i=2;i<MW-2;i++)if(MAP[j][i]==='.'&&(i<11||i>MW-12))land.push([i,j]);
+ const chosen=[];
+ for(let n=0;n<10&&land.length;n++){let best=-1,score=-1;for(let q=0;q<land.length;q++){const [i,j]=land[q],x=(i+.5)*CS,z=(j+.5)*CS;if(TR.some(p=>Math.hypot(p[0]-x,p[1]-z)<5.5))continue;const d=chosen.length?Math.min(...chosen.map(p=>Math.hypot(p[0]-x,p[1]-z))):20;if(d>score){score=d;best=q}}
+  if(best<0)break;const [i,j]=land.splice(best,1)[0],x=(i+.5)*CS,z=(j+.5)*CS;chosen.push([x,z]);addEnvSprite(n%3===0?'dead_tree_tall':'dead_tree_slim',x,z,n%3===0?3.8:3.0,n%3===0?5.8:4.7,false,er()*Math.PI*2)}
+ for(let n=0;n<7&&land.length;n++){const q=er()*land.length|0,[i,j]=land.splice(q,1)[0],x=(i+.5)*CS,z=(j+.5)*CS;addEnvSprite('tree_stump',x,z,1.9,1.55,false,er()*Math.PI*2)}
+ const flats=[];for(let j=3;j<MH-3;j++)for(let i=3;i<MW-3;i++)if(MAP[j][i]==='.'&&er()<.095)flats.push([i,j]);
+ for(let n=0;n<Math.min(18,flats.length);n++){const [i,j]=flats[n],x=(i+.5)*CS,z=(j+.5)*CS;const k=n%4;if(k===0)addEnvSprite('cracked_mud',x,z,2.6,2.1,true,er()*Math.PI*2);else if(k===1)addEnvSprite('mossy_rocks',x,z,1.8,1.45,true,er()*Math.PI*2);else if(k===2)addEnvSprite('dry_grass',x,z,1.65,1.8,false,er()*Math.PI*2);else addEnvSprite('wood_debris',x,z,2.1,1.55,true,er()*Math.PI*2)}
  // Chuva visual leve, com geometria reutilizada e sem partículas de impacto.
  const rc=92,ra=new Float32Array(rc*6);weatherOffsets=new Float32Array(rc*2);weatherY=new Float32Array(rc);for(let i=0;i<rc;i++){const x=(Math.random()-.5)*34,z=(Math.random()-.5)*34,y=2+Math.random()*13;weatherOffsets[i*2]=x;weatherOffsets[i*2+1]=z;weatherY[i]=y;const k=i*6;ra[k]=Pl.x+x;ra[k+1]=Pl.y+y;ra[k+2]=Pl.z+z;ra[k+3]=Pl.x+x+.035;ra[k+4]=Pl.y+y+.16;ra[k+5]=Pl.z+z+.035}const rg=new T.BufferGeometry();rg.setAttribute('position',new T.BufferAttribute(ra,3));weatherLines=new T.LineSegments(rg,new T.LineBasicMaterial({color:0xb9c5c5,transparent:true,opacity:.19,depthWrite:false}));scene.add(weatherLines);
  for(let i=0;i<140;i++){const m=new T.Mesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial());m.visible=false;scene.add(m);pool.push(m)}
@@ -225,7 +249,7 @@ function update(dt){Pl.fcd-=dt;Pl.dryT=(Pl.dryT||0)-dt;bt+=dt;const w=G();
    if(b.gt<=0&&dist>9&&dist<26){b.gt=9+Math.random()*12;const dd=V(dx,0,dz).normalize();dd.y=.45;throwGrenade(1,V(b.x,b.y+1.6,b.z),dd,Math.min(16,6+dist*.62))}}
   else if(b.stun<=0){b.pt-=dt;if(!b.wp.length||b.pt<=0){const t=b.alert>0||Math.random()<.6?[Pl.x,Pl.z]:TR[Math.random()*TR.length|0];b.wp=path(b.x,b.z,t[0],t[1]);b.pt=2.5+Math.random()*2}
    const w0=b.wp[0];if(w0){if(Math.hypot(w0[0]-b.x,w0[1]-b.z)<.7)b.wp.shift();else{const ty=Math.atan2(w0[0]-b.x,w0[1]-b.z);let d=ty-b.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));b.yaw+=d*Math.min(1,dt*7);moveE(b,Math.sin(b.yaw)*3.2*dt,Math.cos(b.yaw)*3.2*dt,.38);mvs=1}}}
-  grav(b,dt);b.t+=dt*mvs*8;const sw=Math.sin(b.t)*.7*mvs;b.g.position.set(b.x,b.y,b.z);b.g.rotation.y=b.yaw;b.g.p.rl.rotation.x=sw;b.g.p.ll.rotation.x=-sw;
+  grav(b,dt);b.t+=dt*(mvs?8.5:1.6);const phase=b.t,sw=Math.sin(phase)*.82*mvs,bob=(.012+Math.abs(Math.cos(phase*2))*.025)*mvs+Math.sin(bt*1.7+b.t)*.008*(1-mvs);b.g.position.set(b.x,b.y,b.z);b.g.rotation.y=b.yaw;b.g.p.rl.rotation.x=sw;b.g.p.ll.rotation.x=-sw;b.g.p.body.position.y=12*PX+bob;b.g.p.body.rotation.x=mvs?.065:Math.sin(bt*1.5+b.t)*.012;b.g.p.head.rotation.x=-b.g.p.body.rotation.x*.35+Math.sin(phase)*.025*mvs;
   if(see||b.alert>0){b.g.p.ra.rotation.x=-1.45;b.g.p.la.rotation.x=-1.2;b.g.p.la.rotation.y=.4}else{b.g.p.ra.rotation.x=-sw;b.g.p.la.rotation.x=sw;b.g.p.la.rotation.y=0}}
  for(let i=bul.length-1;i>=0;i--)stepBullet(bul[i],dt,i);updGren(dt);
  for(const m of pool){if(!m.visible)continue;m.v.y-=m.gr*dt;m.position.addScaledVector(m.v,dt);const g=hgt(m.position.x,m.position.z);if(m.position.y<g+m.s/2){m.position.y=g+m.s/2;m.v.y*=-m.b;m.v.x*=.6;m.v.z*=.6}m.life-=dt;m.scale.setScalar(m.s*Math.min(1,m.life/.3));if(m.life<=0)m.visible=false}
@@ -239,7 +263,7 @@ ui.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedT
 const tend=e=>{for(const t of e.changedTouches){if(t.identifier==jt){jt=null;mv.x=mv.y=0;js.hidden=true}if(t.identifier==lt2)lt2=null}};ui.addEventListener('touchend',tend);ui.addEventListener('touchcancel',tend);
 function B(id,dn,up){const e=$('#'+id),d=ev=>{ev.preventDefault();ev.stopPropagation();e.classList.add('a');dn()},u=ev=>{ev.preventDefault();e.classList.remove('a');up&&up()};e.addEventListener('touchstart',d,{passive:false});e.addEventListener('touchend',u);e.addEventListener('touchcancel',u);e.addEventListener('mousedown',d);e.addEventListener('mouseup',u)}
 B('bF',()=>{firing=true;fire()},()=>{firing=false;if(G()&&G().st.modes[G().mode%G().st.modes.length]!='burst')Pl.burst=0});B('bJ',()=>keys.sp=1,()=>keys.sp=0);B('bR',reload);B('bW',()=>setW(1-cur));B('bI',inspect);B('bS',()=>{aimOn=!aimOn});B('bG',grenade);B('bC',()=>crouch=!crouch);B('bX',()=>sprintBtn=true,()=>sprintBtn=false);B('bM',toggleMode);B('bZ',cycleZoom);
-B('bP',()=>{run=false;Pl.act=null;if(grenadeView)grenadeView.root.visible=false;menu.hidden=false;ui.hidden=true;show('m1');$('#bPlay').textContent='CONTINUAR';document.exitPointerLock&&document.exitPointerLock()});
+B('bP',()=>{run=false;Pl.act=null;if(grenadeView)grenadeView.root.visible=false;menu.hidden=false;ui.hidden=true;show('m1');syncScreenBtn();$('#bPlay').textContent='CONTINUAR';document.exitPointerLock&&document.exitPointerLock()});
 const KM={KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',Space:'sp',ShiftLeft:'sh'};
 addEventListener('keydown',e=>{if(KM[e.code])keys[KM[e.code]]=1;if(e.code=='KeyR')reload();if(e.code=='KeyF')inspect();if(e.code=='Digit1')setW(0);if(e.code=='Digit2')setW(1);if(e.code=='KeyG')grenade();if(e.code=='KeyC')crouch=!crouch;if(e.code=='KeyB')toggleMode();if(e.code=='KeyV')cycleZoom();if(e.code=='KeyQ')setW(1-cur)});
 addEventListener('keyup',e=>{if(KM[e.code])keys[KM[e.code]]=0});addEventListener('mousemove',e=>{if(document.pointerLockElement)look(e.movementX,e.movementY)});
@@ -314,9 +338,15 @@ async function grid(){const Gd=$('#grid');Gd.innerHTML='';for(const s of SKINS_D
  const g=c.getContext('2d'),k=sk.c.width/64,Dd=(a,b,w,h,x,y)=>g.drawImage(sk.c,a*k,b*k,w*k,h*k,x,y,w,h);Dd(8,8,8,8,4,0);Dd(40,8,8,8,4,0);Dd(20,20,8,12,4,8);Dd(44,20,4,12,0,8);Dd(36,52,4,12,12,8);Dd(4,20,4,12,4,20);Dd(20,52,4,12,8,20);
  d.append(c,s.name+(sk.c.width>64?' HD':''));d.onclick=()=>{cfg.skin=s.id;grid()};Gd.append(d)}}
 $('#up').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{const im=await imgLoad(r.result),s={id:'u'+Date.now(),name:f.name.replace(/\.png$/i,'').slice(0,12),src:r.result,slim:$('#slim').checked,hd:im.width>64};SKINS_DB.push(s);cfg.skin=s.id;grid()};r.readAsDataURL(f)};
+// Controle de maximizar/restaurar disponível no menu, loadout, skins, ajustes e partida.
+const screenBtn=$('#screenBtn');
+function fullscreenActive(){return !!(document.fullscreenElement||document.webkitFullscreenElement)}
+function syncScreenBtn(){if(!screenBtn)return;const active=fullscreenActive(),playing=!$('#ui').hidden;screenBtn.textContent=playing?'⛶':(active?'RESTAURAR':'⛶ MAXIMIZAR');screenBtn.setAttribute('aria-label',active?'Restaurar tamanho da tela':'Maximizar tela');screenBtn.title=screenBtn.getAttribute('aria-label')}
+async function toggleScreenSize(){try{if(fullscreenActive()){if(document.exitFullscreen)await document.exitFullscreen();else if(document.webkitExitFullscreen)document.webkitExitFullscreen()}else{const el=document.documentElement;if(el.requestFullscreen)await el.requestFullscreen();else if(el.webkitRequestFullscreen)el.webkitRequestFullscreen();try{if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('landscape')}catch(e){}}}catch(e){}syncScreenBtn()}
+if(screenBtn){screenBtn.addEventListener('click',toggleScreenSize);document.addEventListener('fullscreenchange',syncScreenBtn);document.addEventListener('webkitfullscreenchange',syncScreenBtn);syncScreenBtn()}
 $('#bPlay').onclick=async()=>{const b=$('#bPlay'),t0=b.textContent;if(!window.__loaded)b.textContent='CARREGANDO ARMAS...';if(!inited)init();
  if(AC&&AC.state=='suspended')AC.resume();if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();NB=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
  try{await document.documentElement.requestFullscreen();screen.orientation.lock('landscape')}catch(e){}
  try{if(!WS[0]||WS[0].id!=cfg.ld.p.id||WS[1].id!=cfg.ld.s.id||JSON.stringify(WS[0].sel)!=JSON.stringify(cfg.ld.p.att)||JSON.stringify(WS[1].sel)!=JSON.stringify(cfg.ld.s.att)||WS[0].skin!=cfg.skin){await equipAll();WS.forEach(w=>w.skin=cfg.skin)}}catch(e){b.textContent='ERRO: '+e.message;return}
  if(!bots.length||bots.length!=cfg.bots){await makeBots();const p=spawnPos(bots,0);Pl.x=p[0];Pl.z=p[1];Pl.y=0;Pl.hp=100;Pl.ar=50}
- b.textContent='CONTINUAR';menu.hidden=true;ui.hidden=false;run=true;clock.getDelta()};
+ b.textContent='CONTINUAR';menu.hidden=true;ui.hidden=false;syncScreenBtn();run=true;clock.getDelta()};

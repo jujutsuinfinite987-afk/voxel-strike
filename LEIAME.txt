@@ -57,3 +57,12 @@ CORREÇÃO DOS ENCAIXES DE BRAÇO POR ARMA (VERSÃO ATUAL)
 - Movimento: balanço de câmera de corrida separado do modelo visual segurado, com transição suave e amplitude moderada.
 - Derrota: fade para tela preta durante o tempo de respawn, com texto central e aviso sonoro curto em volume baixo.
 - Escopo: não foram alterados os disparos, o uso de armas, a IA de combate, o dano ou os valores de HP. Também não foram adicionadas estruturas defensivas reais ou posições táticas.
+
+
+--- ATUALIZACAO: AMBIENTE E CONTROLES DE TELA ---
+- Corrigido o aspecto acinzentado do piso: nevoa mais distante e textura de lama com variacao de tons, sulcos e manchas.
+- Incluidos 9 sprites PNG originais em /sprites: arvores mortas, toco, tronco, capim seco, pedras, lama rachada, pocoa e madeira quebrada.
+- Sprites ambientais sao decorativos e nao alteram colisao nem navegacao.
+- Corrigido o ciclo visual de caminhada dos NPCs com passos mais amplos, oscilacao corporal e movimento sutil em repouso.
+- Adicionado botao MAXIMIZAR/RESTAURAR no menu, loadout, skins, ajustes e partida.
+- O comportamento de combate e o conjunto de armas dos NPCs permanecem inalterados nesta atualizacao.

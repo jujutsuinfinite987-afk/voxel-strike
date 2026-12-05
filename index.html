@@ -10,6 +10,13 @@ canvas{display:block}
 #ui,#menu{position:fixed;inset:0}
 #menu{z-index:20;background:linear-gradient(#16301acc,#070b08f2);display:flex;align-items:center;justify-content:center;text-align:center;overflow:auto;touch-action:pan-y}
 #ui{touch-action:none}
+#screenToggle{position:fixed;z-index:360;top:12px;right:12px;pointer-events:none;padding-top:env(safe-area-inset-top)}
+#screenBtn{pointer-events:auto;border:1px solid #b3c99b;border-radius:5px;background:#172217df;color:#eff7e8;padding:8px 11px;font:bold 11px 'Courier New',monospace;letter-spacing:.5px;box-shadow:0 3px 12px #0008;cursor:pointer;touch-action:manipulation}
+#screenBtn:active{filter:brightness(1.35);transform:translateY(1px)}
+#menu:not([hidden])~#screenToggle{top:12px;right:12px;left:auto}
+#ui:not([hidden])~#screenToggle{top:62px;left:calc(50% + 31px);right:auto;padding-top:0}
+#ui:not([hidden])~#screenToggle #screenBtn{width:40px;height:28px;padding:0;font-size:18px;line-height:24px}
+@media(max-width:520px){#menu:not([hidden])~#screenToggle #screenBtn{font-size:10px;padding:7px 9px}}
 h1{margin:0 0 8px;font-size:clamp(28px,9vh,60px);letter-spacing:4px;text-shadow:4px 4px 0 #2a7a2a,6px 6px 0 #000}
 .btn{display:inline-block;min-width:190px;margin:5px;padding:10px 20px;background:#6a9b44;border:3px solid #000;box-shadow:inset 0 -5px #44741f,inset 0 3px #9bd06a;color:#fff;font:bold 18px 'Courier New',monospace;text-shadow:2px 2px #333;cursor:pointer}
 .btn:active{filter:brightness(.8)}
@@ -126,6 +133,7 @@ select{background:#222;color:#fff;border:2px solid #555;font:14px 'Courier New',
  <div class="b" id="bF">FOGO</div><div class="b" id="bJ">PULAR</div><div class="b" id="bR">RECAR</div>
  <div class="b" id="bW">ARMA</div><div class="b" id="bI">INSPEC</div><div class="b" id="bS">MIRA</div><div class="b" id="bG">GRANADA</div><div class="b" id="bC">AGACH</div><div class="b" id="bX">CORRER</div><div class="b" id="bM">MODO</div><div class="b" id="bZ">ZOOM</div><div class="b" id="bP">II</div>
 </div>
+<div id="screenToggle"><button id="screenBtn" type="button" aria-label="Maximizar a tela">⛶ MAXIMIZAR</button></div>
 <div id="rot">↻ Gire o celular para a horizontal</div>
 <script src="assets.js"></script>
 <script src="loader.js" defer></script>
