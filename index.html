@@ -59,11 +59,11 @@ label{display:block;margin:10px}
 #rot{position:fixed;inset:0;z-index:99;background:#000;display:none;align-items:center;justify-content:center;font-size:20px;text-align:center;padding:20px}
 #bG{right:100px;bottom:190px;width:52px;height:52px;font-size:10px}
 @media(max-width:520px){
-
 #bC{right:172px;bottom:168px;width:52px;height:52px;font-size:10px}
 #bX{right:236px;bottom:40px;width:56px;height:56px;font-size:10px}
 #bM{right:236px;bottom:112px;width:52px;height:52px;font-size:10px}
 #bZ{right:30px;bottom:262px;width:48px;height:48px;font-size:10px}
+}
 #stam{left:max(14px,env(safe-area-inset-left));top:34px;width:90px;height:5px;background:#0006}#stam i{display:block;height:100%;background:#fc3;width:100%}
 #dot{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#f22;box-shadow:0 0 6px #f00;pointer-events:none}
 #scope.mil:after{box-shadow:0 0 0 0 #000}
@@ -77,7 +77,7 @@ select{background:#222;color:#fff;border:2px solid #555;font:14px 'Courier New',
 /* --- LOADOUT: arsenal com preview 3D e slots integrados --- */
 #m4{touch-action:pan-y}#m4 *{touch-action:pan-y}#gunTypes,#gunTypes *{touch-action:pan-x}#weaponPreview,#weaponPreview *{touch-action:none}
 #m4:not([hidden]){display:flex;width:min(98vw,1240px);height:min(96vh,800px);flex-direction:column;gap:10px;padding:14px 16px;background:linear-gradient(150deg,#16211cee,#080c0aef);border:1px solid #8caa7855;border-radius:6px;box-shadow:0 18px 70px #000c;text-align:left;overflow:hidden}
-.ld-head{display:grid;grid-template-columns:minmax(92px,.55fr) minmax(0,1.35fr) 36px;align-items:center;gap:8px;flex:0 0 auto}.ld-title{min-width:0}.ld-tabs{min-width:0}.ld-tab{min-width:0;flex:1}.ld-head h1{font-size:clamp(20px,3.6vh,30px);letter-spacing:4px;margin:0}.ld-kicker{font-size:9px;letter-spacing:2px;color:#a8c58a;font-weight:bold;margin-bottom:3px}
+.ld-head{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;padding-right:42px;flex:0 0 auto}.ld-head h1{font-size:clamp(20px,3.6vh,30px);letter-spacing:4px;margin:0}.ld-kicker{font-size:9px;letter-spacing:2px;color:#a8c58a;font-weight:bold;margin-bottom:3px}#ldScreenSlot{position:absolute;right:0;top:0;width:34px;height:34px}
 .ld-tabs{display:flex;gap:6px}.ld-tab{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:150px;background:#1b261f;border:1px solid #46603f;color:#cbd9c2;padding:7px 12px;font:bold 11px 'Courier New',monospace;cursor:pointer;border-radius:4px}.ld-tab small{font-size:9px;color:#8fa488;font-weight:normal;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ld-tab.on{background:linear-gradient(#6f9a4c,#4d7536);border-color:#c0e098;color:#fff}.ld-tab.on small{color:#e3f3d2}
 #ldBody{display:grid;grid-template-columns:minmax(165px,.78fr) minmax(280px,1.8fr) minmax(210px,1fr);gap:10px;min-height:0;flex:1}
 .ld-col{min-height:0;min-width:0;background:#080d0bc0;border:1px solid #ffffff1a;border-radius:5px;padding:9px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
@@ -103,7 +103,7 @@ select{background:#222;color:#fff;border:2px solid #555;font:14px 'Courier New',
 .opt{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;flex:0 0 auto;text-align:left;background:#17211b;border:1px solid #34463a;border-radius:4px;color:#e6eedd;padding:8px 9px;font:11px 'Courier New',monospace;cursor:pointer}.opt small{font-size:9px;color:#9bb08d;white-space:nowrap}.opt.on{background:linear-gradient(135deg,#456a33,#22351d);border-color:#bfe39a;color:#fff}.opt.none{color:#b5c1ad;border-style:dashed}
 .slot-empty{font-size:11px;color:#91a18a;padding:14px 6px;text-align:center;line-height:1.5}
 .ld-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:0 0 auto;border-top:1px solid #ffffff1a;padding-top:8px}.ld-footer>span{font-size:9px;color:#8d9c87}.ld-footer .btn{min-width:130px;font-size:13px;padding:9px 12px}.ld-footer .btn.secondary{background:#303b32;box-shadow:inset 0 -4px #1d251f,inset 0 2px #61705f}
-@media(max-width:900px),(max-height:520px){.ld-head{grid-template-columns:minmax(82px,.55fr) minmax(0,1.35fr) 34px;gap:6px}.ld-tabs{gap:4px}.ld-tab{padding:5px 7px;font-size:9px}#m4:not([hidden]){padding:8px;gap:6px;height:98vh}#ldBody{grid-template-columns:minmax(135px,.7fr) minmax(0,1.9fr) minmax(165px,1fr);gap:6px}.ld-col{padding:6px;gap:6px}.ld-tab{min-width:0;padding:5px 8px;font-size:10px}.ld-tab small{display:none}.ld-head h1{font-size:18px}.ld-kicker{display:none}.ld-footer>span{display:none}.ld-footer .btn{min-width:0;font-size:11px;padding:7px 10px}#weaponStats{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 8px;padding:6px 8px}.pv-hint{display:none}.slot-ico{width:24px;height:24px;flex-basis:24px;font-size:12px}.arrow{height:26px;flex-basis:22px}}
+@media(max-width:900px),(max-height:520px){.ld-head{gap:6px;padding-right:38px}.ld-tabs{gap:4px}#m4:not([hidden]){padding:8px;gap:6px;height:98vh}#ldBody{grid-template-columns:minmax(135px,.7fr) minmax(0,1.9fr) minmax(165px,1fr);gap:6px}.ld-col{padding:6px;gap:6px}.ld-tab{min-width:0;padding:5px 8px;font-size:10px}.ld-tab small{display:none}.ld-head h1{font-size:18px}.ld-kicker{display:none}.ld-footer>span{display:none}.ld-footer .btn{min-width:0;font-size:11px;padding:7px 10px}#weaponStats{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 8px;padding:6px 8px}.pv-hint{display:none}.slot-ico{width:24px;height:24px;flex-basis:24px;font-size:12px}.arrow{height:26px;flex-basis:22px}}
 @media (orientation:portrait){#rot{display:flex}}
 </style></head><body>
 <div id="loading"><h1>VOXEL STRIKE</h1><div id="ldWrap"><div id="ldBar"></div></div><div id="ldTxt">Iniciando...</div>
@@ -118,7 +118,7 @@ select{background:#222;color:#fff;border:2px solid #555;font:14px 'Courier New',
   <label style="font-size:13px"><input type="checkbox" id="slim"> braço slim (próxima skin enviada)</label>
   <button class="btn" data-back>VOLTAR</button></div>
  <div id="m4" hidden>
-  <div class="ld-head"><div class="ld-title"><div class="ld-kicker">ARSENAL TÁTICO</div><h1>LOADOUT</h1></div><div class="ld-tabs"><button class="ld-tab on" id="ldPrimary">01 · PRIMÁRIA<small id="ldPName">-</small></button><button class="ld-tab" id="ldSecondary">02 · SECUNDÁRIA<small id="ldSName">-</small></button></div><div id="ldScreenSlot"></div></div>
+  <div class="ld-head"><div><div class="ld-kicker">ARSENAL TÁTICO</div><h1>LOADOUT</h1></div><div class="ld-tabs"><button class="ld-tab on" id="ldPrimary">01 · PRIMÁRIA<small id="ldPName">-</small></button><button class="ld-tab" id="ldSecondary">02 · SECUNDÁRIA<small id="ldSName">-</small></button></div><div id="ldScreenSlot"></div></div>
   <div id="ldBody">
    <aside class="ld-col" id="weaponCatalog"><div class="ld-search"><input id="gunSearch" type="search" placeholder="Buscar arma..." autocomplete="off"><span id="gunCount">0</span></div><div id="gunTypes"></div><div id="gunList"></div></aside>
    <section class="ld-col" id="ldStage"><div id="weaponPreview"><div class="pv-title"><small>VISUALIZAÇÃO 3D</small><strong id="previewName">AK-47</strong></div><div class="pv-hint">ARRASTE PARA GIRAR · RODA/PINÇA PARA ZOOM</div><div class="preview-loading">CARREGANDO MODELO 3D...</div></div><div id="weaponStats"></div></section>
