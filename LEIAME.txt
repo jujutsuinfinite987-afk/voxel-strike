@@ -83,3 +83,15 @@ CORREÇÃO DOS ENCAIXES DE BRAÇO POR ARMA (VERSÃO ATUAL)
 - Auto-salto permite subir um bloco; paredes de dois blocos permanecem obstáculos.
 - Não há comandos para quebrar, minerar, construir ou colocar blocos.
 - Texturas 16×16 pixel-art são originais para este projeto, inspiradas na estética voxel; não são arquivos extraídos do Minecraft.
+
+
+--- ATUALIZACAO: EQUIPES A/B, MODOS E IA DE COMBATE ---
+- Lado A (azul) e Lado B (vermelho): os bots sao distribuidos alternadamente, sempre em quantidades iguais. O jogador entra no Lado A.
+- AJUSTES > Bots totais: escolha de 2 a 200 bots no total, sempre em numero par (1 bot de cada lado por par), com maximo de 100 bots em cada equipe. A nova quantidade e aplicada ao iniciar a proxima partida.
+- Modo MATANCA: vence a equipe que alcancar 50 eliminacoes primeiro; se o tempo de 5 minutos acabar, vence quem tiver mais abates.
+- Modo CAPTURA DA BANDEIRA: pegue a bandeira inimiga e volte ate a sua base. A equipe que conseguir 3 capturas vence; se o tempo acabar, vale a maior quantidade de capturas. O contato com a bandeira faz a interacao automaticamente.
+- IA: os soldados identificam inimigos com linha de visao, procuram a ultima posicao conhecida, avancam ou recuam conforme a distancia e a vida, fazem flanqueios e desempenham papeis de assalto/suporte. No modo bandeira, defendem a propria bandeira, recuperam bandeiras derrubadas e escoltam aliados que estejam carregando a bandeira inimiga.
+- Granadas dos bots: no maximo uma por vida e somente em situacoes taticas, com distancia segura e sem aliados proximos.
+- Desempenho: partidas com mais de 40 bots usam soldados de geometria simplificada, mantendo as animacoes e os pontos de movimento, para reduzir o custo grafico.
+- Desempenho da IA: rotas ficam em cache e so sao recalculadas quando o objetivo muda ou o caminho termina; os tiros verificam primeiro os soldados proximos, em vez de testar todos os modelos do mapa. O gerador do cache offline tambem ignora a pasta .git.
+- Correcoes: Kar98 agora usa a sequencia de recarga por cartucho do proprio modelo (inicio, repeticao e final); os controles de tiro usam Pointer Events com liberacao em cancelamento/perda de foco; morte, respawn, pausa e troca de armas limpam o estado das animacoes e a visibilidade dos modelos.
