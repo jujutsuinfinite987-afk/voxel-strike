@@ -2,15 +2,40 @@
 (()=>{const T=THREE,F=16,D=Math.PI/180,TL=new T.TextureLoader(),TC={},SL={};
 TZ.tex=u=>TC[u]||(TC[u]=(t=>{t.magFilter=t.minFilter=T.NearestFilter;t.generateMipmaps=false;return t})(TL.load(u)));
 TZ.load=id=>TZ.g[id]?Promise.resolve(TZ.g[id]):SL[id]||(SL[id]=new Promise((ok,no)=>{const s=document.createElement('script');s.src='tz/g/'+id+'.js';s.onload=()=>ok(TZ.g[id]);s.onerror=no;document.head.append(s)}));
-function cubeGeo(c,tw,th){const[w,h,d]=c.s,n=c.i||0,g=new T.BoxGeometry(w+2*n,h+2*n,d+2*n),u=c.u,f=k=>u&&u[k]?[...u[k].uv,...u[k].uv_size]:[0,0,0,0];
- const[U,V]=Array.isArray(u)?u:[0,0],R=Array.isArray(u)?[[U,V+d,d,h],[U+d+w,V+d,d,h],[U+d,V,w,d],[U+d+w,V,w,d],[U+2*d+w,V+d,w,h],[U+d,V+d,w,h]]:[f('east'),f('west'),f('up'),f('down'),f('south'),f('north')],uv=g.attributes.uv;
- R.forEach((r,i)=>{const a=r[0]/tw,b=(r[0]+r[2])/tw,e=1-r[1]/th,z=1-(r[1]+r[3])/th;uv.setXY(i*4,a,e);uv.setXY(i*4+1,b,e);uv.setXY(i*4+2,a,z);uv.setXY(i*4+3,b,z)});return g}
+function cubeGeo(c,tw,th){
+ const[w,h,d]=c.s,n=c.i||0,g=new T.BoxGeometry(w+2*n,h+2*n,d+2*n),u=c.u;
+ const keys=['east','west','up','down','south','north'];
+ const[U,V]=Array.isArray(u)?u:[0,0];
+ const R=Array.isArray(u)
+  ?[[U,V+d,d,h],[U+d+w,V+d,d,h],[U+d,V,w,d],[U+d+w,V,w,d],[U+2*d+w,V+d,w,h],[U+d,V+d,w,h]]
+  :keys.map(k=>{const f=u&&u[k];return f&&Array.isArray(f.uv)&&Array.isArray(f.uv_size)?[...f.uv,...f.uv_size]:null});
+ const uv=g.attributes.uv,valid=[];
+ R.forEach((r,i)=>{
+  if(!r)return;
+  const a=r[0]/tw,b=(r[0]+r[2])/tw,e=1-r[1]/th,z=1-(r[1]+r[3])/th;
+  uv.setXY(i*4,a,e);uv.setXY(i*4+1,b,e);uv.setXY(i*4+2,a,z);uv.setXY(i*4+3,b,z);
+  valid.push(i);
+ });
+ /*
+  * Bedrock/Blockbench omite faces que não fazem parte da malha.
+  * Antes, faces ausentes recebiam UV [0,0,0,0], amostrando o pixel
+  * superior esquerdo da textura (frequentemente preto/opaco). Isso
+  * criava faces falsas em milhares de cubos e fechava as lentes.
+  * Agora somente os triângulos das faces que realmente têm UV são mantidos.
+  */
+ if(!Array.isArray(u)){
+  const src=g.index.array,indices=[];
+  for(const face of valid){const begin=face*6;for(let j=begin;j<begin+6;j++)indices.push(src[j]);}
+  g.setIndex(indices);g.clearGroups();if(indices.length)g.addGroup(0,indices.length,0);
+ }
+ return g;
+}
 function merge(gs){let n=0,ni=0;gs.forEach(g=>{n+=g.attributes.position.count;ni+=g.index.count});const P=new Float32Array(n*3),N=new Float32Array(n*3),U=new Float32Array(n*2),I=new Uint32Array(ni);let o=0,io=0;
  gs.forEach(g=>{P.set(g.attributes.position.array,o*3);N.set(g.attributes.normal.array,o*3);U.set(g.attributes.uv.array,o*2);g.index.array.forEach((v,k)=>I[io+k]=v+o);o+=g.attributes.position.count;io+=g.index.count;g.dispose()});
  const m=new T.BufferGeometry();m.setAttribute('position',new T.BufferAttribute(P,3));m.setAttribute('normal',new T.BufferAttribute(N,3));m.setAttribute('uv',new T.BufferAttribute(U,2));m.setIndex(new T.BufferAttribute(I,1));return m}
 const QA=new T.Quaternion(),EA=new T.Euler();
 const eul=(r,o)=>o.set(-r[0]*D,-r[1]*D,r[2]*D,'ZYX');
-TZ.build=(G,tex)=>{const mat=new T.MeshLambertMaterial({map:TZ.tex(tex),alphaTest:.05,side:T.DoubleSide}),root=new T.Group(),B={},P={};
+TZ.build=(G,tex)=>{const mat=new T.MeshLambertMaterial({map:TZ.tex(tex),alphaTest:.015,transparent:true,depthWrite:true,side:T.DoubleSide}),root=new T.Group(),B={},P={};
  G.b.forEach(b=>{const g=new T.Group();g.name=b.n;P[b.n]=b.v;B[b.n]=g;g.userData={b,rp:new T.Vector3(),rq:new T.Quaternion()}});
  G.b.forEach(b=>{const g=B[b.n],pp=b.p&&P[b.p]||[0,0,0],v=b.v;g.position.set(-(v[0]-pp[0])/F,(v[1]-pp[1])/F,(v[2]-pp[2])/F);g.rotation.order='ZYX';if(b.r)eul(b.r,g.rotation);g.userData.rp.copy(g.position);g.userData.rq.copy(g.quaternion);(b.p&&B[b.p]||root).add(g);
   if(b.c){const gs=b.c.map(c=>{const g=cubeGeo(c,G.w,G.h),o=c.o,s=c.s,pv=c.v||[o[0]+s[0]/2,o[1]+s[1]/2,o[2]+s[2]/2],m=new T.Matrix4().makeTranslation(-pv[0]+v[0],pv[1]-v[1],pv[2]-v[2]),r=new T.Matrix4();
@@ -68,7 +93,18 @@ TZ.mount=(rig,id,sel,armMk)=>{const m=TZ.idx[id],h=rig.hide;['mag_extended_1','m
  /* Coronha é uma peça animada do próprio modelo TaCZ, não um anexo externo. */
  if(sel.stock){const stock=TZ.att[sel.stock],bn=stock&&stock.adapter;if(bn&&rig.bones[bn]){['oem_stock_light','oem_stock_heavy','oem_stock_tactical','stock_tac','ar_stock_adapter'].forEach(n=>{if(rig.bones[n])h.add(n)});h.delete(bn)}}
  if(!sel.scope)['mount','rail','rail2'].forEach(n=>h.add(n));
- rig.atts={};for(const[t,bn]of Object.entries(SLOT)){const a=TZ.att[sel[t]];if(!a||!a.g||!rig.bones[bn])continue;const r=TZ.build(a.g,a.x);rig.bones[bn].add(r.root);rig.atts[t]=r}
+ rig.atts={};for(const[t,bn]of Object.entries(SLOT)){const a=TZ.att[sel[t]];if(!a||!a.g||!rig.bones[bn])continue;const r=TZ.build(a.g,a.x);
+  /*
+   * TaCZ guarda os planos de retículo em ossos division/divisions separados,
+   * normalmente muito afastados do corpo da luneta (Z negativo e placas
+   * enormes). Eles são projeções para o renderizador de óptica do mod, não
+   * peças físicas do acessório. Como este jogo usa uma única câmera 3D,
+   * desenhá-los no modelo cobre a tela e estraga o enquadramento do loadout.
+   * O retículo de jogo é apresentado pela HUD; escondemos esses grupos só
+   * na instância do acessório, preservando corpo, lentes e demais peças.
+   */
+  if(t==='scope')for(const[name,bone]of Object.entries(r.bones))if(/^(?:divisions?|division[_-]?\d+)$/i.test(name))bone.visible=false;
+  rig.bones[bn].add(r.root);rig.atts[t]=r}
  rig.update(0);const L=n=>rig.pos(n,1);rig.idle=L('idle_view')||new T.Vector3(-.15,.75,.9);rig.iron=L('iron_view')||rig.idle.clone();
  const sc=rig.atts.scope;if(sc){const b=sc.bones.scope_view||sc.bones.ocular_ring||sc.bones.views;if(b){rig.root.updateMatrixWorld(true);const v=new T.Vector3();b.getWorldPosition(v);rig.iron=rig.root.worldToLocal(v)}}
  rig.flash=L('muzzle_flash')||L('muzzle_pos');rig.shell=L('shell');rig.laserP=L('laser_pos');
@@ -108,7 +144,7 @@ TZ.stats=(id,sel)=>{const m=TZ.idx[id],s=m.st,b=s.bullet||{},x=b.extra_damage||{
   const oi=d.other_inaccuracy||d.inaccuracy;if(oi&&oi.multiplier){o.inac.stand*=oi.multiplier;o.inac.move*=oi.multiplier}
   if(d.recoil){if(d.recoil.pitch&&d.recoil.pitch.multiplier)o.rp*=d.recoil.pitch.multiplier;if(d.recoil.yaw&&d.recoil.yaw.multiplier)o.ry*=d.recoil.yaw.multiplier}
   if(d.silence){o.silenced=true}if(t=='extended_mag'&&exm){const mm=a.match(/extended_mag_([1-3])$/);if(mm)o.mag=exm[+mm[1]-1]||o.mag}
-  if(t=='scope'&&A.zoom)o.zoom=A.zoom.slice().sort((x,y)=>x-y).filter(z=>z>=1);if(t=='scope'&&A.scope===false&&A.zoom)o.zoom=[A.zoom[0]]}
+  if(t=='scope'&&A.zoom)o.zoom=A.zoom.filter(z=>Number.isFinite(z)&&z>=1);if(t=='scope'&&A.scope===false&&A.zoom)o.zoom=[A.zoom[0]]}
  if(!o.zoom.length)o.zoom=[1.2];o.dmgAt=d=>{let v=o.dmg;for(const a of o.adj){v=a.damage;if(a.distance=='infinite'||d<=a.distance)break}return v};
  const pk=(arr,k)=>Math.max(0,...(arr||[]).map(p=>Math.abs((p.value||[0])[k==1?0:p.value.length-1])));o.rpk=pk(o.rec.pitch,1)||1;o.rpy=Math.max(.2,...(o.rec.yaw||[]).flatMap(p=>(p.value||[0]).map(Math.abs)));return o};
 /* --- audio --- */

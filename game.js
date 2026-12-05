@@ -197,7 +197,7 @@ function update(dt){Pl.fcd-=dt;Pl.dryT=(Pl.dryT||0)-dt;bt+=dt;const w=G();
  /* viewmodel */
  if(w){const r=w.rig,a=Pl.act,s=w.st;aimT+=((aimOn&&!sprint&&!(a&&a.n!='bolt'&&a.n!='draw'))?1:-1)*dt/Math.max(.1,s.aim);aimT=Math.max(0,Math.min(1,aimT));
   const ai=aimInfo(w),tf=75/ (aimT>0?1:1);let z=1+(ai.z-1)*aimT;const fov=2*Math.atan(Math.tan(37.5*D2R)/z)/D2R+punch*1.5;cam.fov+=(fov-cam.fov)*Math.min(1,dt*14);cam.updateProjectionMatrix();
-  const grenadeAct=!!(a&&a.n=='grenade'),full=ai.full&&aimT>.92&&!grenadeAct;$('#scope').hidden=!full;holder.visible=!full;$('#dot').hidden=!(aimT>.8&&ai.dot&&!full);$('#cross').style.opacity=aimT>.3?0:1;
+  const grenadeAct=!!(a&&a.n=='grenade'),full=ai.full&&aimT>.92&&!grenadeAct,scopeEl=$('#scope');scopeEl.hidden=!full;scopeEl.dataset.sight=full?(w.sel.scope||'default'):'default';scopeEl.classList.remove('model-reticle');holder.visible=!full;$('#dot').hidden=!(aimT>.8&&ai.dot&&!full);$('#cross').style.opacity=aimT>.3?0:1;
   r.root.visible=!grenadeAct;if(grenadeView)grenadeView.root.visible=grenadeAct;
   const off=r.idle.clone().multiplyScalar(-1).lerp(r.iron.clone().multiplyScalar(-1),aimT);r.root.position.copy(off);
   bobT+=dt*(sprint?10:7)*mvAmt;let px=Math.sin(bobT)*.006*mvAmt*(1-aimT*.8),py=Math.abs(Math.cos(bobT))*.008*mvAmt*(1-aimT*.8),pz=0,rx=0,ry=0,rz=0;
@@ -205,8 +205,8 @@ function update(dt){Pl.fcd-=dt;Pl.dryT=(Pl.dryT||0)-dt;bt+=dt;const w=G();
   if(a){const p=a.d?Math.min(a.t/a.d,1):1;if(a.fb){const sn=Math.sin(Math.PI*p);if(a.n=='draw'){py-=.45*(1-p);rx-=1*(1-p)}else if(a.n=='rl'){rx+=.5*sn;rz+=.4*sn;py-=.12*sn}else if(a.n=='insp'){ry+=sn*1.3;rz+=Math.sin(6.28*p)*.4}}}
   r.update(dt);holder.position.set(px,py,pz+punch*.012);holder.rotation.set(rx+punch*.012,ry,rz);actUpdate(dt);
   if(r.cur===null&&a&&(a.n=='insp')&&a.fb===undefined){}
-  flashT-=dt;const fo=flashT>0&&holder.visible&&!s.silenced;fl.visible=fl2.visible=fo;if(fo&&r.flash){const m=r.root.localToWorld(r.flash.clone());fl.position.copy(m);fl.quaternion.copy(cam.quaternion);fl.rotateZ(Math.random()*6);fl2.position.copy(m);if(Math.random()<.6)smoke(m,1,.8,0x999999)}
-  const ls=r.atts&&r.atts.laser;if(ls){if(!w.lz){w.lz=new T.Mesh(new T.SphereGeometry(.04,6,6),new T.MeshBasicMaterial({color:0xff2222,depthTest:false}));scene.add(w.lz)}const d=V(0,0,-1).applyQuaternion(cam.quaternion),o=cam.position;w.lz.position.copy(o).addScaledVector(d,rayWorld(o,d,60)-.05);w.lz.visible=holder.visible&&cur==WS.indexOf(w)}else if(w.lz)w.lz.visible=false;
+  flashT-=dt;const fo=flashT>0&&holder.visible&&!full&&!s.silenced;fl.visible=fl2.visible=fo;if(fo&&r.flash){const m=r.root.localToWorld(r.flash.clone());fl.position.copy(m);fl.quaternion.copy(cam.quaternion);fl.rotateZ(Math.random()*6);fl2.position.copy(m);if(Math.random()<.6)smoke(m,1,.8,0x999999)}
+  const ls=r.atts&&r.atts.laser;if(ls){if(!w.lz){w.lz=new T.Mesh(new T.SphereGeometry(.04,6,6),new T.MeshBasicMaterial({color:0xff2222,depthTest:false}));scene.add(w.lz)}const d=V(0,0,-1).applyQuaternion(cam.quaternion),o=cam.position;w.lz.position.copy(o).addScaledVector(d,rayWorld(o,d,60)-.05);w.lz.visible=holder.visible&&!full&&cur==WS.indexOf(w)}else if(w.lz)w.lz.visible=false;
   $('#am').innerHTML=s.name+' ['+s.modes[w.mode%s.modes.length].toUpperCase()+']<br>'+w.a+' / '+w.r+'<br><span style="font-size:13px">🛡'+Math.ceil(Pl.ar)+' 💣'+Pl.gr+(ai.z>1.3?' 🔍'+ai.z.toFixed(1)+'x':'')+'</span>'}
  $('#stam i').style.width=Pl.st+'%';
  for(const b of bots){if(b.dead){b.rt-=dt;b.g.position.set(b.x,b.y+.3,b.z);if(b.rt<=0)respawnBot(b);continue}
@@ -277,7 +277,7 @@ function renderGunList(){const el=$('#gunList'),sec=loadoutSlot==='s';el.innerHT
 const SLI={scope:'◎',muzzle:'▰',grip:'☝',laser:'✦',stock:'▭',extended_mag:'▮'};
 const slotsOf=id=>{const al=(TZ.idx[id]&&TZ.idx[id].al)||{};return Object.keys(al).filter(t=>(al[t]||[]).length)};
 const attLabel=a=>{const at=TZ.att[a];return cleanName(at&&at.name||a)};
-function attHint(id,t,a){const A=TZ.att[a]||{},m=TZ.idx[id];if(t==='scope'&&A.zoom&&A.zoom.length){const z=A.zoom.slice().sort((x,y)=>x-y),f=n=>+n.toFixed(1);return z.length>1?'x'+f(z[0])+'–'+f(z[z.length-1]):'x'+f(z[0])}
+function attHint(id,t,a){const A=TZ.att[a]||{},m=TZ.idx[id];if(t==='scope'&&A.zoom&&A.zoom.length){const z=A.zoom.filter(n=>Number.isFinite(n)&&n>=1),f=n=>+n.toFixed(1);return z.length>1?z.map(n=>'x'+f(n)).join(' → '):'x'+f(z[0])}
  if(t==='extended_mag'){const x=(a.match(/(\d)$/)||[])[1],am=m.st.extended_mag_ammo_amount;return x&&am?am[+x-1]+' tiros':''}
  if(t==='muzzle'){const d=A.d||{};return d.silence?'SILENCIOSO':/bayonet/.test(a)?'BAIONETA':''}if(t==='laser')return'';return''}
 function applyPart(t,a){const l=activeLoadout();if(a)l.att[t]=a;else delete l.att[t];renderAttachmentRack();renderWeaponStats();renderTabs();showPreview(l.id,l.att)}

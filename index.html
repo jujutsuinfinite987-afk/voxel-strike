@@ -29,9 +29,11 @@ label{display:block;margin:10px}
 #cross:after{top:10px;left:0;height:2px;width:22px;-webkit-mask:linear-gradient(90deg,#000 35%,#0000 35% 65%,#000 65%)}
 #hit{left:50%;top:50%;transform:translate(-50%,-50%);font-size:34px;color:#f44;opacity:0}
 #dmg{position:fixed;inset:0;background:radial-gradient(#0000 40%,#f00a);opacity:0;pointer-events:none}
-#scope{position:fixed;inset:0;background:radial-gradient(circle at 50% 50%,#0000 30vh,#000 30.5vh);pointer-events:none}
-#scope:before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:#000}
-#scope:after{content:"";position:absolute;top:0;bottom:0;left:50%;width:1px;background:#000}
+#scope{--scope-d:min(78vw,78vh);position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 50%,#0000 calc(var(--scope-d)*.5 - 2px),#080a08 calc(var(--scope-d)*.5),#000 100%)}
+#scope:before,#scope:after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#111;box-shadow:0 0 1px #fff8}
+#scope:before{width:calc(var(--scope-d)*.86);height:1px}
+#scope:after{width:1px;height:calc(var(--scope-d)*.86)}
+#scope[data-sight^=scope_]{--scope-d:min(82vw,82vh)}
 #msg{position:fixed;left:0;right:0;top:35%;text-align:center;font-size:28px;text-shadow:3px 3px #000;pointer-events:none}
 .b{position:absolute;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#fff3;border:3px solid #fffa;font:bold 12px 'Courier New',monospace;text-shadow:1px 1px #000}
 .b.a{background:#fff8}

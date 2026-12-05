@@ -43,3 +43,11 @@ CORREÇÃO DOS ENCAIXES DE BRAÇO POR ARMA (VERSÃO ATUAL)
 --- ATUALIZAÇÃO NÃO APARECIA (cache) ---
 - O service worker antigo servia index.html/game.js do cache para sempre. Agora arquivos do jogo (html/js) usam rede primeiro e só os modelos/skins pesados usam cache; a página recarrega sozinha uma vez quando a nova versão assume.
 - Se ainda aparecer o layout antigo: feche a aba, abra de novo e recarregue 2 vezes; se persistir, limpe os dados do site localhost nas configurações do navegador.
+
+--- CORREÇÃO DAS MIRAS / ANEXOS TaCZ ---
+- Modelos: faces de cubos sem UV definido agora são omitidas, em vez de receberem UV zero e amostrarem o canto preto da textura. Na coleção verificada, isso remove 80.010 faces artificiais.
+- Transparência: os PNGs das miras agora respeitam o canal alpha com mistura transparente; as áreas sem textura não viram placas opacas.
+- Planos de projeção das miras: os grupos TaCZ division/divisions são usados pelo renderizador óptico do mod e não são peças físicas. Eles ficam ocultos na cena 3D para não cobrir a partida nem a prévia do loadout; a HUD mantém o retículo na visão ampliada.
+- Zoom alto: a arma em primeira pessoa é ocultada durante a visão pela luneta, deixando a janela de visão e o retículo da HUD livres de geometria sobreposta.
+- Zoom variável: a sequência original de níveis de zoom de cada acessório é preservada, em vez de ser reordenada numericamente.
+- Cache offline: assets.js foi regenerado para atualizar a versão e evitar que o navegador reutilize os arquivos antigos.
