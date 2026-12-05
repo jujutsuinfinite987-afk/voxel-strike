@@ -1,7 +1,7 @@
 VOXEL STRIKE - VALE DAS RUÍNAS (mapa voxel original + armas TaCZ)
 1) Abra index.html (precisa de internet so para o three.js). Tudo do TaCZ (modelos, animacoes, texturas, sons) vai dentro de /tz e carrega SEM servidor.
 2) Menu > LOADOUT: escolha primaria/secundaria (70 armas) e anexos (mira, cano, empunhadura, laser, coronha, carregador). Os stats mudam com os anexos.
-3) PC: WASD, mouse, clique=atirar, dir.=mirar, R recarga, F inspecionar, 1/2/Q trocar arma, Shift correr, C agachar, G granada, B modo de tiro, V zoom da mira.
+3) PC: WASD, mouse, clique=atirar, dir.=mirar, R recarga, F inspecionar, 1/2/X trocar arma, Q/E inclinar, Shift correr, C agachar, G granada, B modo de tiro, V zoom da mira.
    Celular: joystick esquerdo, botoes na direita (MIRA, GRANADA, AGACH, CORRER, MODO, ZOOM).
 4) Skins: skins.js (acrescentei Soldado Cinza e Tommy).
 5) Para regerar os assets a partir do .jar: python3 build.py (veja build.py na pasta acima).
