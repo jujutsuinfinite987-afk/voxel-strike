@@ -1,4 +1,4 @@
-VOXEL STRIKE - EDICAO TRINCHEIRAS (armas do TaCZ)
+VOXEL STRIKE - VALE DAS RUÍNAS (mapa voxel original + armas TaCZ)
 1) Abra index.html (precisa de internet so para o three.js). Tudo do TaCZ (modelos, animacoes, texturas, sons) vai dentro de /tz e carrega SEM servidor.
 2) Menu > LOADOUT: escolha primaria/secundaria (70 armas) e anexos (mira, cano, empunhadura, laser, coronha, carregador). Os stats mudam com os anexos.
 3) PC: WASD, mouse, clique=atirar, dir.=mirar, R recarga, F inspecionar, 1/2/Q trocar arma, Shift correr, C agachar, G granada, B modo de tiro, V zoom da mira.
@@ -66,3 +66,12 @@ CORREÇÃO DOS ENCAIXES DE BRAÇO POR ARMA (VERSÃO ATUAL)
 - Corrigido o ciclo visual de caminhada dos NPCs com passos mais amplos, oscilacao corporal e movimento sutil em repouso.
 - Adicionado botao MAXIMIZAR/RESTAURAR no menu, loadout, skins, ajustes e partida.
 - O comportamento de combate e o conjunto de armas dos NPCs permanecem inalterados nesta atualizacao.
+
+
+--- ATUALIZAÇÃO: MAPA VOXEL E POSIÇÃO DO BOTÃO DE TELA ---
+- O mapa foi reconstruído como um vale voxel original: blocos de grama com topo verde e laterais de terra, trilhas pixeladas, pedra, tijolos, madeira, ruínas decorativas, pedras e árvores mortas feitas de cubos.
+- Texturas pixel-art 16x16 originais são geradas localmente pelo jogo; não dependem de baixar texturas do Minecraft.
+- As trilhas e rampas foram conectadas e mantêm a navegação atual do jogador e dos bots.
+- O controle MAXIMIZAR/MINIMIZAR fica no canto superior nos menus, em um slot próprio no cabeçalho do LOADOUT e à esquerda do botão de pausa durante a partida.
+- O mesmo controle chama a mesma rotina de tela cheia usada por JOGAR.
+- assets.js foi regenerado para renovar o cache offline.
