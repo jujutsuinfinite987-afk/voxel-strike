@@ -34,7 +34,7 @@ label{display:block;margin:10px}
 #scope:before{width:calc(var(--scope-d)*.86);height:1px}
 #scope:after{width:1px;height:calc(var(--scope-d)*.86)}
 #scope[data-sight^=scope_]{--scope-d:min(82vw,82vh)}
-#msg{position:fixed;left:0;right:0;top:35%;text-align:center;font-size:28px;text-shadow:3px 3px #000;pointer-events:none}
+#msg{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:24px;letter-spacing:3px;text-shadow:0 2px 14px #000;pointer-events:none;z-index:80;opacity:0;visibility:hidden;background:#000;transition:opacity .38s ease,visibility .38s ease}#msg.death-black{opacity:1;visibility:visible;background:#000;color:#e5e5e5}
 .b{position:absolute;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#fff3;border:3px solid #fffa;font:bold 12px 'Courier New',monospace;text-shadow:1px 1px #000}
 .b.a{background:#fff8}
 #bF{right:calc(24px + env(safe-area-inset-right));bottom:22px;width:92px;height:92px;background:#e443;font-size:16px}

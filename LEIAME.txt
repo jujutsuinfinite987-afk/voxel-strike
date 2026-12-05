@@ -51,3 +51,9 @@ CORREÇÃO DOS ENCAIXES DE BRAÇO POR ARMA (VERSÃO ATUAL)
 - Zoom alto: a arma em primeira pessoa é ocultada durante a visão pela luneta, deixando a janela de visão e o retículo da HUD livres de geometria sobreposta.
 - Zoom variável: a sequência original de níveis de zoom de cada acessório é preservada, em vez de ser reordenada numericamente.
 - Cache offline: assets.js foi regenerado para atualizar a versão e evitar que o navegador reutilize os arquivos antigos.
+
+--- ATUALIZACAO: AMBIENTE, MOVIMENTO E TELA DE DERROTA ---
+- Cenario: paleta mais fria e atmosférica, textura de solo úmido com variação visual, poças translúcidas decorativas e chuva leve de baixo custo. Esses elementos não alteram colisão, cobertura, navegação ou geometria do mapa.
+- Movimento: balanço de câmera de corrida separado do modelo visual segurado, com transição suave e amplitude moderada.
+- Derrota: fade para tela preta durante o tempo de respawn, com texto central e aviso sonoro curto em volume baixo.
+- Escopo: não foram alterados os disparos, o uso de armas, a IA de combate, o dano ou os valores de HP. Também não foram adicionadas estruturas defensivas reais ou posições táticas.
