@@ -18,5 +18,5 @@ MUNDO
 - Colunas enterradas continuam sólidas na física; só as faces visíveis são enviadas à GPU para manter o desempenho em celulares.
 
 CONTROLES FPS
-- PC: WASD, mouse, clique esquerdo dispara, botão direito mira, R recarrega, F inspeciona, 1/2/X troca arma, Q/E inclina para esquerda/direita, Shift corre, C agacha, G granada, B modo de tiro, V zoom, Espaço pula.
-- Celular: joystick esquerdo e botões na direita. CORRER liga/desliga a corrida (para sozinho ao parar, mirar, agachar ou recarregar); INCL ◀ e INCL ▶ (segurar) inclinam a arma para os lados.
+- PC: WASD, mouse, clique esquerdo dispara, botão direito mira, R recarrega, F inspeciona, 1/2/X troca arma, Q/E inclina para esquerda/direita, Shift corre, C agacha, G granada, B modo de tiro, Espaço pula.
+- Celular: joystick esquerdo e botões na direita. CORRER liga/desliga a corrida (para sozinho ao parar, mirar, agachar ou recarregar); INCL ◀ e INCL ▶ (toque para ativar, toque de novo para soltar) inclinam para os lados; ao correr a arma baixa para fora da tela.
