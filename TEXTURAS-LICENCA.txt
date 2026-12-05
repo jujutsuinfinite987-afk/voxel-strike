@@ -1,0 +1,82 @@
+VOXEL STRIKE — PESQUISA DE TEXTURAS E REGISTRO DE LICENÇAS
+Revisão: 05/12/2026
+
+1) TEXTURAS REALMENTE INCLUÍDAS NESTA VERSÃO
+
+As texturas ativas ficam em sprites/blocks/*.png (grama superior/lateral, terra,
+pedra, madeira superior/lateral e folhas). O LEIAME do projeto registra esses
+arquivos pixel-art 16x16 como originais do projeto. game.js também contém
+texturas procedurais locais como fallback. Nenhum PNG oficial de Minecraft,
+arquivo de resource pack de Mojang ou textura extraída do jogo foi copiado para
+este pacote.
+
+2) FONTES CC0 PESQUISADAS PARA UMA FUTURA EXPANSÃO
+
+A) Sandbox Style - Terrain Pack — Screaming Brain Studios
+Página: https://screamingbrainstudios.itch.io/sbst-pack
+Licença indicada na página: CC0 1.0 Universal / Public Domain.
+Conteúdo descrito: 204 cubos isométricos para terreno e, no pacote de textura
+3D, 96 texturas de blocos 64x64. O autor explica que a base visual das texturas
+é 16x16 ampliada para 64x64. É a opção mais próxima da estética de blocos
+voxel/sandbox que procuramos.
+Status nesta versão: fonte e licença pesquisadas; os arquivos binários do pack
+não foram incorporados ao ZIP. O jogo continua usando os PNGs originais acima.
+
+B) Voxel Pack — Kenney
+Página: https://kenney.nl/assets/voxel-pack
+Licença indicada na página: Creative Commons CC0.
+Conteúdo descrito: mais de 190 arquivos, peças voxel em 128x128, incluindo
+itens, personagens e elementos de cenário. É interessante principalmente para
+expandir objetos e decoração, não apenas materiais de solo.
+Status nesta versão: fonte e licença pesquisadas; arquivos não incorporados.
+
+C) Cartoon Outdoor Tileable Textures — profpatonildo / OpenGameArt
+Página: https://opengameart.org/content/cartoon-outdoor-tileable-textures
+Licença indicada na página: CC0.
+Conteúdo descrito: texturas repetíveis de grama, lama, terra, pedra, rocha,
+paralelepípedo e tábuas de madeira.
+Status nesta versão: fonte e licença pesquisadas; arquivos não incorporados.
+
+D) Kenney Block Pack
+Página: https://kenney.nl/assets/block-pack
+Licença indicada na página: Creative Commons CC0.
+Conteúdo descrito: mais de 100 sprites em estilo de blocos, edifícios e objetos.
+Status nesta versão: fonte e licença pesquisadas; arquivos não incorporados.
+
+3) POR QUE NÃO USAMOS TEXTURAS OFICIAIS DE MINECRAFT
+
+As Diretrizes oficiais de uso do Minecraft identificam texturas, imagens,
+modelos, sons, marcas e outros recursos do jogo como ativos da Mojang/Microsoft.
+As diretrizes dizem que os direitos sobre os ativos e derivados continuam com
+Mojang/Microsoft e restringem redistribuição e exploração comercial, salvo
+permissão específica. A EULA também proíbe distribuir conteúdo que a Mojang
+produziu sem autorização expressa.
+
+Diretrizes oficiais:
+https://www.minecraft.net/en-us/usage-guidelines
+EULA oficial:
+https://www.minecraft.net/en-us/eula
+
+Por segurança, não extrair, copiar, converter ou redistribuir texturas do
+Minecraft Java/Bedrock, Marketplace ou de resource packs de terceiros sem
+verificar a licença específica e a autorização de redistribuição.
+
+4) NOTAS DE SEGURANÇA JURÍDICA
+
+CC0 é uma dedicação ao domínio público / renúncia de direitos na maior medida
+permitida pela lei; não significa que nenhuma lei de direitos autorais exista
+no mundo todo nem garante risco jurídico absolutamente zero. Guarde a página da
+licença, o nome do autor, a data de obtenção e o ZIP original de qualquer pack
+que venha a ser incorporado. Verifique também se o pacote contém marcas,
+logotipos, fontes, sons ou conteúdo de terceiros com regras separadas.
+
+Nenhuma pesquisa de licença substitui aconselhamento jurídico. Para lançar ou
+monetizar o jogo, faça uma revisão final das licenças e dos arquivos usados.
+
+5) DECISÃO DESTA BUILD
+
+Para evitar incluir arquivos sem conseguir verificar o pacote original e sua
+proveniência binária, esta versão não importa arquivos externos de textura.
+Ela mantém as texturas originais já existentes e registra quatro fontes CC0
+para a próxima etapa de melhoria visual. Não descreva o jogo como oficial ou
+aprovado pela Mojang/Microsoft e não use seus logos ou marcas como identidade.

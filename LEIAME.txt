@@ -95,3 +95,14 @@ CORREÇÃO DOS ENCAIXES DE BRAÇO POR ARMA (VERSÃO ATUAL)
 - Desempenho: partidas com mais de 40 bots usam soldados de geometria simplificada, mantendo as animacoes e os pontos de movimento, para reduzir o custo grafico.
 - Desempenho da IA: rotas ficam em cache e so sao recalculadas quando o objetivo muda ou o caminho termina; os tiros verificam primeiro os soldados proximos, em vez de testar todos os modelos do mapa. O gerador do cache offline tambem ignora a pasta .git.
 - Correcoes: Kar98 agora usa a sequencia de recarga por cartucho do proprio modelo (inicio, repeticao e final); os controles de tiro usam Pointer Events com liberacao em cancelamento/perda de foco; morte, respawn, pausa e troca de armas limpam o estado das animacoes e a visibilidade dos modelos.
+
+--- ATUALIZAÇÃO: VITÓRIA, REMATCH, MAPA EXPANDIDO E SPAWNS ---
+- Tela de vitória: os botões NOVA PARTIDA e MENU agora recebem toques nativos no celular; a camada de joystick/câmera ignora a tela final, evitando cancelar os cliques.
+- NOVA PARTIDA faz uma nova rodada completa (pontuação, cronômetro, bandeiras, bots e efeitos reiniciados). Há trava contra toque duplo enquanto os bots/partida são preparados.
+- MENU encerra a rodada, limpa controles/overlays e retorna ao menu principal.
+- Mapa expandido de 120x80 para 160x108 blocos (17.280 células, 80% mais área), com câmera preparada para enxergar distâncias maiores.
+- Seis setores de surgimento independentes (três no lado A e três no lado B). A cada nascimento o jogo escolhe um setor válido do próprio lado e procura um ponto de trilha com espaço em relação aos outros jogadores.
+- Rotas transversais foram redistribuídas para acompanhar a dimensão maior; árvores e rochas evitam bloquear os corredores principais.
+- Mais elementos ambientais e de exploração: até 64 árvores, 155 rochas, 38 poças e oito pontos de suprimentos.
+- A tela final tem prioridade de interação e os botões têm área de toque dedicada.
+- Texturas: os PNGs locais em sprites/blocks continuam sendo pixel-art original do projeto; nenhum arquivo oficial de Minecraft foi copiado. Consulte TEXTURAS-LICENCA.txt para fontes CC0 pesquisadas, política oficial da Mojang/Microsoft e status exato dos arquivos incluídos.

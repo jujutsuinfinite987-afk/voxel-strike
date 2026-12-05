@@ -1,11 +1,11 @@
-const T=THREE,$=s=>document.querySelector(s),PX=0.0625,CS=1,MW=120,MH=80,D2R=Math.PI/180;
+const T=THREE,$=s=>document.querySelector(s),PX=0.0625,CS=1,MW=160,MH=108,D2R=Math.PI/180,CROSS_ROADS=[25,50,80,110,135];
 /* ========== MUNDO VOXEL FIXO: 1 METRO = 1 BLOCO ========== */
 const BASE_Y=-4,PLAYER_HEIGHT=2,CROUCH_HEIGHT=1.5,STEP_UP=1.001,AUTO_JUMP=true;
 const WORLD_DATA=(()=>{
  const M=Array.from({length:MH},()=>Array(MW).fill('.'));
  const H=Array.from({length:MH},()=>Array(MW).fill(1));
  let seed=20261205;const rnd=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646};
- const center=i=>Math.round(MH*.5+Math.sin(i*.055)*5.2+Math.sin(i*.135)*1.8);
+ const center=i=>Math.round(MH*.5+Math.sin(i*.042)*6.8+Math.sin(i*.105)*2.4);
  // Colinas baixas em patamares de blocos inteiros.
  for(let j=1;j<MH-1;j++)for(let i=1;i<MW-1;i++){
   const n=1.75+.62*Math.sin(i*.063)+.48*Math.cos(j*.091)+.32*Math.sin((i+j)*.047)+.22*Math.cos((i-j)*.035);
@@ -21,7 +21,7 @@ const WORLD_DATA=(()=>{
   }
  }
  // Travessas de terra ligam as áreas abertas sem criar paredes altas.
- for(const x of [18,38,59,81,102]){
+ for(const x of CROSS_ROADS){
   const z0=center(x);
   for(let j=5;j<MH-5;j++){
    if(Math.abs(j-z0)<=1){M[j][x]='t';H[j][x]=1; if(x+1<MW-1){M[j][x+1]='t';H[j][x+1]=1}}
@@ -29,7 +29,7 @@ const WORLD_DATA=(()=>{
   }
  }
  // Pequenos platôs de pedra como elementos ambientais, não como labirintos.
- for(const [cx,cz] of [[12,13],[29,62],[54,15],[91,62],[107,18],[69,39]]){
+ for(const [cx,cz] of [[16,17],[38,84],[70,21],[120,82],[144,23],[92,54],[24,54],[136,55]]){
   for(let j=cz-2;j<=cz+2;j++)for(let i=cx-2;i<=cx+2;i++){
    if(i<2||j<2||i>=MW-2||j>=MH-2)continue;
    const d=Math.abs(i-cx)+Math.abs(j-cz);
@@ -53,7 +53,7 @@ const WORLD_DATA=(()=>{
  return{map:M.map(r=>r.join('')),heights:H,center};
 })();
 const MAP=WORLD_DATA.map,HEIGHTS=WORLD_DATA.heights,roadCenter=WORLD_DATA.center;
-const TR=[],staticProps=new Set();
+const TR=[],staticProps=new Set(),SPAWN_POOLS={A:[],B:[]};
 let VOXEL_MATS=null;
 const key3=(i,j,k)=>i+','+j+','+k;
 const inWorld=(i,j)=>i>=0&&j>=0&&i<MW&&j<MH;
@@ -168,10 +168,10 @@ function buildWorld(){
  // Vegetação voxel em cubos inteiros; árvores não bloqueiam os caminhos principais.
  let seed=90512026;const rnd=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646};
  const treeSites=[];
- for(let tries=0;tries<1500&&treeSites.length<36;tries++){
+ for(let tries=0;tries<2800&&treeSites.length<64;tries++){
   const i=5+(rnd()*(MW-10)|0),j=5+(rnd()*(MH-10)|0);
   if(MAP[j][i]!=='.')continue;
-  if(Math.abs(j-roadCenter(i))<8)continue;
+  if(Math.abs(j-roadCenter(i))<8||CROSS_ROADS.some(x=>Math.abs(i-x)<4))continue;
   if(treeSites.some(p=>Math.hypot(p[0]-i,p[1]-j)<5))continue;
   treeSites.push([i,j]);
  }
@@ -191,12 +191,12 @@ function buildWorld(){
   }
  }
  // Pedras e pequenas ruínas feitas de blocos, afastadas do caminho central.
- for(let n=0;n<92;n++){
-  const i=4+(rnd()*(MW-8)|0),j=4+(rnd()*(MH-8)|0);if(Math.abs(j-roadCenter(i))<6)continue;
+ for(let n=0;n<155;n++){
+  const i=4+(rnd()*(MW-8)|0),j=4+(rnd()*(MH-8)|0);if(Math.abs(j-roadCenter(i))<6||CROSS_ROADS.some(x=>Math.abs(i-x)<3))continue;
   const base=HEIGHTS[j][i];queueBlock(i,j,base,'stone','prop');
   if(n%6===0)queueBlock(i+1,j,base,'stone','prop');
  }
- for(const [cx,cz] of [[10,10],[109,10],[12,68],[107,68],[58,8],[62,70]]){
+ for(const [cx,cz] of [[13,13],[147,13],[16,94],[144,94],[68,10],[92,98],[42,54],[118,54]]){
   const base=HEIGHTS[cz][cx];
   for(let k=0;k<3;k++){queueBlock(cx-1,cz,base+k,'stone','prop');queueBlock(cx+1,cz,base+k,'stone','prop')}
   queueBlock(cx,cz,base+2,'stone','prop');
@@ -213,9 +213,11 @@ function buildWorld(){
  const bed=new T.Mesh(new T.PlaneGeometry(MW,MH),new T.MeshLambertMaterial({map:bedTex}));bed.rotation.x=-Math.PI/2;bed.position.set(MW/2,BASE_Y-.025,MH/2);scene.add(bed);
  // Rotas válidas para os pontos de nascimento dos dois lados do mapa.
  TR.length=0;MAP.forEach((row,j)=>[...row].forEach((ch,i)=>{if(ch==='t')TR.push([(i+.5)*CS,(j+.5)*CS])}));
+ // Seis zonas de surgimento independentes: três setores para cada equipe.
+ for(const team of ['A','B']){const sideStart=team==='A'?0:MW/2,sideEnd=team==='A'?MW/2:MW;SPAWN_POOLS[team]=Array.from({length:3},(_,lane)=>{const lo=sideStart+(sideEnd-sideStart)*lane/3,hi=sideStart+(sideEnd-sideStart)*(lane+1)/3;return TR.filter(c=>c[0]>=lo&&c[0]<hi) }).filter(a=>a.length)}
  // Poças pequenas e planos de terra molhada, alinhados à altura real de cada bloco.
  const puddleTex=pxtex(g=>{g.fillStyle='rgba(43,77,82,.78)';g.fillRect(1,4,14,9);g.fillStyle='rgba(157,190,179,.7)';g.fillRect(3,5,7,1);g.fillRect(10,8,4,1)});let puddles=0;
- for(let tries=0;tries<420&&puddles<24;tries++){
+ for(let tries=0;tries<720&&puddles<38;tries++){
   const i=3+(Math.random()*(MW-6)|0),j=3+(Math.random()*(MH-6)|0);if(MAP[j][i]!=='t'&&MAP[j][i]!=='d')continue;
   const m=new T.Mesh(new T.PlaneGeometry(.72,.38),new T.MeshBasicMaterial({map:puddleTex,transparent:true,opacity:.72,depthWrite:false,side:T.DoubleSide}));m.rotation.x=-Math.PI/2;m.rotation.z=Math.random()*Math.PI;m.position.set(i+.5,hgt(i+.5,j+.5)+.012,j+.5);scene.add(m);puddles++
  }
@@ -224,14 +226,14 @@ function buildWorld(){
  for(let i=0;i<rc;i++){const x=(Math.random()-.5)*24,z=(Math.random()-.5)*24,y=2+Math.random()*12;weatherOffsets[i*2]=x;weatherOffsets[i*2+1]=z;weatherY[i]=y;const k=i*6;ra[k]=x;ra[k+1]=y;ra[k+2]=z;ra[k+3]=x+.025;ra[k+4]=y+.13;ra[k+5]=z+.025}
  const rg=new T.BufferGeometry();rg.setAttribute('position',new T.BufferAttribute(ra,3));weatherLines=new T.LineSegments(rg,new T.LineBasicMaterial({color:0xdde8df,transparent:true,opacity:.13,depthWrite:false}));scene.add(weatherLines);
  for(let i=0;i<160;i++){const m=new T.Mesh(new T.BoxGeometry(.08,.08,.08),new T.MeshBasicMaterial());m.visible=false;scene.add(m);pool.push(m)}
- [[18,5],[102,5],[18,MH-6],[102,MH-6]].forEach(([i,j])=>{const m=new T.Mesh(new T.BoxGeometry(.7,.45,.5),new T.MeshLambertMaterial({map:woodSide})),c=new T.Mesh(new T.BoxGeometry(.5,.1,.1),new T.MeshBasicMaterial({color:0xddaa55}));c.position.set(0,.26,0);m.add(c);const p=TR.reduce((a,b)=>Math.hypot(b[0]-(i+.5)*CS,b[1]-(j+.5)*CS)<Math.hypot(a[0]-(i+.5)*CS,a[1]-(j+.5)*CS)?b:a);m.position.set(p[0],hgt(p[0],p[1])+.25,p[1]);m.userData={t:0};scene.add(m);crates.push(m)});
+ [[22,8],[52,8],[108,8],[138,8],[22,MH-9],[52,MH-9],[108,MH-9],[138,MH-9]].forEach(([i,j])=>{const m=new T.Mesh(new T.BoxGeometry(.7,.45,.5),new T.MeshLambertMaterial({map:woodSide})),c=new T.Mesh(new T.BoxGeometry(.5,.1,.1),new T.MeshBasicMaterial({color:0xddaa55}));c.position.set(0,.26,0);m.add(c);const p=TR.reduce((a,b)=>Math.hypot(b[0]-(i+.5)*CS,b[1]-(j+.5)*CS)<Math.hypot(a[0]-(i+.5)*CS,a[1]-(j+.5)*CS)?b:a);m.position.set(p[0],hgt(p[0],p[1])+.25,p[1]);m.userData={t:0};scene.add(m);crates.push(m)});
  window.fl=new T.Mesh(new T.PlaneGeometry(.35,.35),new T.MeshBasicMaterial({color:0xffcc44,transparent:true,blending:T.AdditiveBlending,side:T.DoubleSide,depthWrite:false}));fl.visible=false;scene.add(fl);
  window.fl2=new T.PointLight(0xffaa44,2,9);scene.add(fl2);fl2.visible=false;window.lt=new T.PointLight(0xffffff,0,60);scene.add(lt);
 }
-function init(){ren=new T.WebGLRenderer({antialias:false});ren.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.prepend(ren.domElement);scene=new T.Scene();cam=new T.PerspectiveCamera(75,1,.03,150);cam.rotation.order='YXZ';scene.add(cam);
+function init(){ren=new T.WebGLRenderer({antialias:false});ren.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.prepend(ren.domElement);scene=new T.Scene();cam=new T.PerspectiveCamera(75,1,.03,220);cam.rotation.order='YXZ';scene.add(cam);
  holder=new T.Group();cam.add(holder);buildWorld();createFlags();onresize();addEventListener('resize',onresize);loop();inited=true}
 function onresize(){if(previewActive){resizePreview();return}ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
-function spawnPos(avoid,sideB){let best,bd=-1;const L=TR.filter(c=>sideB==null||(sideB?c[0]>MW*CS/2:c[0]<=MW*CS/2));const pool=L.length?L:TR;for(let i=0;i<Math.min(28,pool.length*2);i++){const c=pool[Math.random()*pool.length|0],d=Math.min(99,...avoid.map(a=>Math.hypot(a.x-c[0],a.z-c[1])));if(d>bd){bd=d;best=c}}return best||[(sideB?MW*.75:MW*.25),roadCenter(sideB?MW*.75:MW*.25)]}
+function spawnPos(avoid,sideB){const team=sideB?'B':'A',sectors=SPAWN_POOLS[team].filter(a=>a.length),fallback=TR.filter(c=>sideB?c[0]>MW*.5:c[0]<=MW*.5),pool=sectors.length?sectors[Math.random()*sectors.length|0]:(fallback.length?fallback:TR);let best=null,bd=-1;for(let i=0;i<Math.min(32,pool.length*2);i++){const c=pool[Math.random()*pool.length|0],d=Math.min(150,...avoid.map(a=>Math.hypot(a.x-c[0],a.z-c[1])));if(d>bd){bd=d;best=c}}return best||[(sideB?MW*.75:MW*.25),roadCenter(sideB?MW*.75:MW*.25)]}
 /* ========== LOADOUT / ARMAS TaCZ ========== */
 const gunsOf=t=>Object.values(TZ.idx).filter(g=>t?g.type=='pistol':g.type!='pistol').sort((a,b)=>a.type.localeCompare(b.type)||a.name.localeCompare(b.name));
 const TN={rifle:'Fuzil',smg:'SMG',sniper:'Sniper',dmr:'DMR',mg:'Metralhadora',shotgun:'Escopeta',pistol:'Pistola',rpg:'Lançador'};
@@ -378,8 +380,8 @@ function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.05
 /* ========== INPUT ========== */
 const ui=$('#ui'),menu=$('#menu'),js=$('#js'),jk=$('#jk');let jt=null,lt2=null,jc,lp,sprintBtn=false;
 const look=(dx,dy)=>{const w=G(),z=w&&aimT>.5?aimInfo(w).z:1,s=.005*cfg.sens/Math.sqrt(z);Pl.yaw-=dx*s;Pl.pitch-=dy*s;Pl.pitch=Math.max(-1.5,Math.min(1.5,Pl.pitch))};
-ui.addEventListener('touchstart',e=>{if(e.target.closest('#deathScreen'))return;if(e.target.closest('.b')){e.preventDefault();return}e.preventDefault();for(const t of e.changedTouches){if(t.clientX<innerWidth*.4&&jt==null){jt=t.identifier;jc={x:t.clientX,y:t.clientY};js.hidden=false;js.style.left=t.clientX-50+'px';js.style.top=t.clientY-50+'px';jk.style.transform='none'}else if(lt2==null){lt2=t.identifier;lp={x:t.clientX,y:t.clientY}}}},{passive:false});
-ui.addEventListener('touchmove',e=>{if(e.target.closest('#deathScreen'))return;if(e.target.closest('.b')){e.preventDefault();return}e.preventDefault();for(const t of e.changedTouches){if(t.identifier==jt){let dx=(t.clientX-jc.x)/50,dy=(t.clientY-jc.y)/50;const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}mv.x=dx;mv.y=-dy;jk.style.transform=`translate(${dx*30}px,${dy*30}px)`}else if(t.identifier==lt2){look(t.clientX-lp.x,t.clientY-lp.y);lp={x:t.clientX,y:t.clientY}}}},{passive:false});
+ui.addEventListener('touchstart',e=>{if(e.target.closest('#deathScreen')||e.target.closest('#roundEnd'))return;if(e.target.closest('.b')){e.preventDefault();return}e.preventDefault();for(const t of e.changedTouches){if(t.clientX<innerWidth*.4&&jt==null){jt=t.identifier;jc={x:t.clientX,y:t.clientY};js.hidden=false;js.style.left=t.clientX-50+'px';js.style.top=t.clientY-50+'px';jk.style.transform='none'}else if(lt2==null){lt2=t.identifier;lp={x:t.clientX,y:t.clientY}}}},{passive:false});
+ui.addEventListener('touchmove',e=>{if(e.target.closest('#deathScreen')||e.target.closest('#roundEnd'))return;if(e.target.closest('.b')){e.preventDefault();return}e.preventDefault();for(const t of e.changedTouches){if(t.identifier==jt){let dx=(t.clientX-jc.x)/50,dy=(t.clientY-jc.y)/50;const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}mv.x=dx;mv.y=-dy;jk.style.transform=`translate(${dx*30}px,${dy*30}px)`}else if(t.identifier==lt2){look(t.clientX-lp.x,t.clientY-lp.y);lp={x:t.clientX,y:t.clientY}}}},{passive:false});
 const tend=e=>{for(const t of e.changedTouches){if(t.identifier==jt){jt=null;mv.x=mv.y=0;js.hidden=true}if(t.identifier==lt2)lt2=null}};ui.addEventListener('touchend',tend);ui.addEventListener('touchcancel',tend);
 const controlReleases=new Map();function B(id,dn,up){const e=$('#'+id);let held=false,pointerId=null,lastPointer=null;const down=ev=>{ev.preventDefault();ev.stopPropagation();if(held)return;held=true;pointerId=ev.pointerId;lastPointer={x:ev.clientX,y:ev.clientY};e.classList.add('a');try{e.setPointerCapture(pointerId)}catch(_){}dn()};const move=ev=>{if(id!=='bF'||!held||ev.pointerId!==pointerId)return;ev.preventDefault();if(lastPointer){const dx=ev.clientX-lastPointer.x,dy=ev.clientY-lastPointer.y;if(dx||dy)look(dx,dy)}lastPointer={x:ev.clientX,y:ev.clientY}};const release=ev=>{if(!held)return;held=false;e.classList.remove('a');if(up)up();const pid=ev&&Number.isInteger(ev.pointerId)?ev.pointerId:pointerId;pointerId=null;lastPointer=null;if(pid!==null&&pid!==undefined&&e.hasPointerCapture&&e.hasPointerCapture(pid))try{e.releasePointerCapture(pid)}catch(_){}};controlReleases.set(id,release);e.addEventListener('pointerdown',down);e.addEventListener('pointermove',move);e.addEventListener('pointerup',release);e.addEventListener('pointercancel',release);e.addEventListener('lostpointercapture',release);}
 B('bF',()=>{firing=true;fire()},()=>{firing=false;if(G()&&G().st.modes[G().mode%G().st.modes.length]!='burst')Pl.burst=0});B('bJ',()=>keys.sp=1,()=>keys.sp=0);B('bR',reload);B('bW',()=>setW(1-cur));B('bI',inspect);B('bS',()=>{aimOn=!aimOn});B('bG',grenade);B('bC',()=>crouch=!crouch);B('bX',()=>{sprintBtn=!sprintBtn;if(sprintBtn){crouch=false;aimOn=false}},()=>{});B('bQ',()=>{Pl.leanSel=Pl.leanSel==-1?0:-1},()=>{});B('bE',()=>{Pl.leanSel=Pl.leanSel==1?0:1},()=>{});B('bM',toggleMode);
@@ -482,4 +484,7 @@ function syncScreenBtn(){if(!screenBtn)return;const active=fullscreenActive();sc
 async function toggleScreenSize(){try{if(fullscreenActive())await leaveAppFullscreen();else await enterAppFullscreen()}catch(e){console.warn('Tela cheia indisponível neste navegador:',e)}finally{syncScreenBtn()}}
 if(screenBtn){screenBtn.addEventListener('click',toggleScreenSize);document.addEventListener('fullscreenchange',syncScreenBtn);document.addEventListener('webkitfullscreenchange',syncScreenBtn);syncScreenBtn()}
 $('#bPlay').onclick=async()=>{const b=$('#bPlay');b.textContent='PREPARANDO PARTIDA...';if(!inited)init();if(AC&&AC.state==='suspended')AC.resume();if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();NB=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}try{await enterAppFullscreen()}catch(e){console.warn('Não foi possível ativar tela cheia ao iniciar:',e)}try{if(!WS[0]||WS[0].id!==cfg.ld.p.id||WS[1].id!==cfg.ld.s.id||JSON.stringify(WS[0].sel)!==JSON.stringify(cfg.ld.p.att)||JSON.stringify(WS[1].sel)!==JSON.stringify(cfg.ld.s.att)||WS[0].skin!==cfg.skin){await equipAll();WS.forEach(w=>w.skin=cfg.skin)}await beginMatch()}catch(e){b.textContent='ERRO: '+e.message;console.error(e);return}b.textContent='CONTINUAR';};
-$('#bRematch').onclick=async()=>{try{await beginMatch()}catch(e){console.error(e)}};$('#bMenu').onclick=()=>{run=false;resetHeldInputs();$('#roundEnd').hidden=true;menu.hidden=false;ui.hidden=true;show('m1');$('#bPlay').textContent='JOGAR'};
+function returnToMainMenu(){run=false;resetHeldInputs();Pl.act=null;$('#roundEnd').hidden=true;$('#deathScreen').hidden=true;$('#deathActions').hidden=true;menu.hidden=false;ui.hidden=true;show('m1');syncScreenBtn();$('#bPlay').textContent='JOGAR';if(document.exitPointerLock)document.exitPointerLock()}
+let roundTransitionBusy=false;
+$('#bRematch').addEventListener('click',async e=>{e.preventDefault();e.stopPropagation();if(roundTransitionBusy)return;roundTransitionBusy=true;const b=$('#bRematch');b.disabled=true;b.textContent='INICIANDO...';try{resetHeldInputs();await beginMatch()}catch(err){console.error('Falha ao iniciar nova partida:',err);$('#roundEnd').hidden=false;b.textContent='TENTAR NOVAMENTE'}finally{roundTransitionBusy=false;b.disabled=false;if(run)b.textContent='NOVA PARTIDA'}});
+$('#bMenu').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();if(roundTransitionBusy)return;returnToMainMenu()});
