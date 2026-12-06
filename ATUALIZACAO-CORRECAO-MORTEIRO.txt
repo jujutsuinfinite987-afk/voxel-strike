@@ -1,0 +1,14 @@
+VOXEL STRIKE — CORREÇÃO DO MORTEIRO
+
+- Corrigida a hierarquia de rotação: a base e os pés ficam estáveis; somente o conjunto superior/tubo gira no eixo horizontal, e o cano inclina em elevação.
+- Reduzida a escala do modelo 3D para proporção mais adequada ao mapa voxel.
+- O morteiro passa a nascer apontado para a base adversária.
+- A mira horizontal é limitada a um arco interno centrado na base inimiga. Os ajustes verificam a trajetória balística antes de aceitar a direção; disparos que cruzariam os limites do mapa são bloqueados.
+- A velocidade do projétil do jogador foi ajustada para 51 unidades/s, permitindo alcançar a zona da base oposta no mapa clássico, e a informação de alcance do painel acompanha o novo valor.
+- O painel desabilita DISPARAR quando a trajetória não é válida. O disparo não pode mais sair do mapa; como proteção adicional, qualquer projétil que atravesse o limite por uma falha de simulação é descartado sem explodir na borda.
+- Corrigido conflito de eventos: cliques/toques nos controles do painel do morteiro não alcançam o listener global de tiro.
+- Ao entrar no modo de operação, os estados de disparo da arma normal são limpos, o modelo da arma em primeira pessoa é ocultado e a função de tiro comum fica bloqueada até sair do morteiro.
+- No multiplayer, o host aplica os mesmos limites de azimute/elevação e valida a trajetória antes de autorizar o disparo.
+- Os morteiros de base e os morteiros posicionados por jogadores mantêm a mesma mecânica.
+
+Arquivos principais: game.js, VOXEL-CONTROLES.txt.

@@ -1,0 +1,10 @@
+VOXEL STRIKE — MORTEIRO DE APOIO (MAPA CLÁSSICO)
+
+- Sistema de artilharia automática aleatória removido.
+- Morteiro portado do Superb Warfare: geometria Bedrock 3D, textura, animação e sons originais.
+- Uma peça fixa disponível em cada base de surgimento (Lado A e Lado B).
+- Jogadores podem operar o morteiro da própria equipe; continuam podendo posicionar seu morteiro pessoal.
+- NPCs de cada lado operam a peça da base a cada 120 segundos, apontam para a base adversária e disparam uma salva de três projéteis em arco.
+- O operador caminha até a peça, fica atrás dela, baixa a arma, assume pose de operação e retorna ao combate ao terminar.
+- O mapa foi restaurado à versão clássica anterior à expansão: 160 x 108 blocos.
+- Preservados os créditos e a GPL-3.0 em models/ATRIBUICAO-MORTEIRO.txt e models/GPL-3.0.txt.
