@@ -1,0 +1,13 @@
+VOXEL STRIKE — CORREÇÃO DE POSIÇÃO E INTERAÇÃO DO MORTEIRO
+
+- O modelo do morteiro foi reduzido para uma escala de mundo mais coerente e sua base usa um offset calculado a partir do fundo do modelo original.
+- Os morteiros fixos foram reposicionados para o flanco lateral das bases, fora do corredor de deslocamento e dos pontos de surgimento.
+- A seleção do local exige uma célula livre e plana; não usa mais o valor máximo de um footprint inclinado, que podia deixar a base visualmente suspensa.
+- Os pontos de surgimento passaram a considerar os morteiros como obstáculos de distância, evitando que jogadores e bots reapareçam encostados na peça.
+- O botão contextual MORTEIRO fica oculto por padrão e aparece somente quando o jogador está a até 3,8 metros de um morteiro aliado. Durante a operação, o botão muda para SAIR.
+- A operação agora é somente por proximidade: não cria uma peça nova ao tocar no botão em local distante.
+- A rotação horizontal e a elevação são atualizadas em eixos explícitos para impedir herança de Euler inesperada no rig do modelo Bedrock.
+
+O modelo e as texturas continuam sendo os recursos portados do Superb Warfare, mantendo o arquivo de atribuição e a licença GPL-3.0 que acompanham o projeto.
+
+Validação realizada: sintaxe JavaScript, consistência do manifesto offline, seleção de coordenadas em superfície plana com afastamento lateral e integridade do pacote ZIP. A validação visual final ainda requer execução no navegador/Android.

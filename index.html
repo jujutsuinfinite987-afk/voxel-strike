@@ -68,7 +68,7 @@ label{display:block;margin:10px}
 #bX{right:236px;bottom:40px;width:56px;height:56px;font-size:10px}
 #bX.on{background:#fc38;border-color:#fc3}
 #bM{right:236px;bottom:112px;width:52px;height:52px;font-size:10px}
-#bT{left:calc(16px + env(safe-area-inset-left));bottom:154px;width:62px;height:62px;font-size:10px;z-index:22;background:#8b9d6438;border-color:#d8e8c8}
+#bT{left:calc(16px + env(safe-area-inset-left));bottom:154px;width:62px;height:62px;font-size:10px;z-index:22;background:#8b9d6438;border-color:#d8e8c8}#bT[hidden]{display:none!important}.b[hidden]{display:none!important}
 #mortarPanel{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:42;width:min(94vw,440px);padding:10px;background:#07100df2;border:2px solid #8da76c;box-shadow:0 8px 30px #000b;display:flex;flex-direction:column;gap:8px;pointer-events:auto;touch-action:manipulation}
 #mortarPanel[hidden]{display:none!important}#mortarPanel strong{font: bold 13px 'Courier New',monospace;letter-spacing:1px;color:#d8edc8;text-align:center}#mortarInfo{font:10px 'Courier New',monospace;color:#b8c7ad;text-align:center}#mortarPanel .mortar-row{display:flex;gap:6px;justify-content:center}#mortarPanel button{min-width:0;flex:1;padding:10px 6px;background:#253527;color:#eff8e8;border:1px solid #708b5b;font:bold 10px 'Courier New',monospace;touch-action:manipulation}#mortarPanel button.primary{background:#547d36;border:2px solid #b8d89b;font-size:13px}#mortarPanel button:disabled{opacity:.4}
 #bQ,#bE{bottom:262px;width:52px;height:52px;font-size:10px}
@@ -169,7 +169,7 @@ select{background:#222;color:#fff;border:2px solid #555;font:14px 'Courier New',
  <div id="js" hidden><div id="jk"></div></div>
  <div id="roundEnd" hidden><div class="round-card"><h2 id="roundTitle">LADO A VENCEU!</h2><p id="roundStats"></p><button class="btn" id="bRematch">NOVA PARTIDA</button><button class="btn" id="bMenu">MENU</button></div></div>
  <div class="b" id="bF">FOGO</div><div class="b" id="bJ">PULAR</div><div class="b" id="bR">RECAR</div>
- <div class="b" id="bW">ARMA</div><div class="b" id="bI">INSPEC</div><div class="b" id="bS">MIRA</div><div class="b" id="bG">GRANADA</div><div class="b" id="bC">AGACH</div><div class="b" id="bX">CORRER</div><div class="b" id="bQ">◀ INCL</div><div class="b" id="bE">INCL ▶</div><div class="b" id="bM">MODO</div><div class="b" id="bP">II</div><div class="b" id="bT" title="Posicionar / operar seu morteiro">MORTEIRO</div>
+ <div class="b" id="bW">ARMA</div><div class="b" id="bI">INSPEC</div><div class="b" id="bS">MIRA</div><div class="b" id="bG">GRANADA</div><div class="b" id="bC">AGACH</div><div class="b" id="bX">CORRER</div><div class="b" id="bQ">◀ INCL</div><div class="b" id="bE">INCL ▶</div><div class="b" id="bM">MODO</div><div class="b" id="bP">II</div><div class="b" id="bT" hidden title="Aproxime-se para operar o morteiro">MORTEIRO</div>
  <div id="mortarPanel" hidden>
   <strong>MORTEIRO DE APOIO</strong><div id="mortarInfo">MUNIÇÃO 5/5 · ELEVAÇÃO 45°</div>
   <div class="mortar-row"><button id="mortarLeft" type="button">GIRAR ◀</button><button id="mortarDown" type="button">ELEVAR −</button><button id="mortarUp" type="button">ELEVAR +</button><button id="mortarRight" type="button">GIRAR ▶</button></div>
