@@ -26,11 +26,12 @@ async function run(){
 function import_assets(){return new Promise((ok,no)=>{if(self.ASSETS)return ok({v:self.ASSETS_VER,list:self.ASSETS,three:self.THREE_URL});no('assets.js ausente')})}
 async function prepare(){
  try{
-  const ids=Object.keys(TZ.idx),tot=ids.length+SKINS_DB.length+4;let n=0;const step=m=>{n++;bar.style.width=Math.min(100,n/tot*100)+'%';txt.textContent=m+'  ('+Math.round(Math.min(100,n/tot*100))+'%)'};
+  const ids=Object.keys(TZ.idx),tot=ids.length+SKINS_DB.length+5;let n=0;const step=m=>{n++;bar.style.width=Math.min(100,n/tot*100)+'%';txt.textContent=m+'  ('+Math.round(Math.min(100,n/tot*100))+'%)'};
   bar.style.width='0%';
   let k=0;await Promise.all(Array.from({length:4},async()=>{while(k<ids.length){const id=ids[k++];try{await TZ.load(id)}catch(e){}step('Carregando armas '+Math.min(k,ids.length)+'/'+ids.length)}}));
   for(const sk of SKINS_DB){try{await getSkin(sk)}catch(e){}step('Carregando skins')}
   step('Iniciando motor 3D');if(!inited)init();
+  step('Carregando partículas oficiais');try{await loadOfficialExplosionAssets()}catch(e){console.warn('Partículas oficiais indisponíveis:',e)}
   AC=new(window.AudioContext||window.webkitAudioContext)();NB=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);{const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
   step('Preparando suas armas');await equipAll();WS.forEach(w=>w.skin=cfg.skin);
   step('Criando soldados');await makeBots();const q=spawnPos(bots,0);Pl.x=q[0];Pl.z=q[1];Pl.y=hgt(q[0],q[1]);Pl.vy=0;Pl.hp=100;Pl.ar=50;
