@@ -108,14 +108,16 @@ CORREÇÃO DOS ENCAIXES DE BRAÇO POR ARMA (VERSÃO ATUAL)
 - Texturas: os PNGs locais em sprites/blocks continuam sendo pixel-art original do projeto; nenhum arquivo oficial de Minecraft foi copiado. Consulte TEXTURAS-LICENCA.txt para fontes CC0 pesquisadas, política oficial da Mojang/Microsoft e status exato dos arquivos incluídos.
 
 
---- MODO ONLINE P2P (PeerJS / WebRTC) ---
-- Menu principal > ONLINE · 1v1 / 2v2.
-- O HOST escolhe 1v1 (2 jogadores) ou 2v2 (4 jogadores), cria a sala e compartilha o código VS-XXXXXX.
-- Os outros jogadores informam o nome, digitam o código e tocam em ENTRAR. O host inicia quando todas as vagas estiverem ocupadas.
-- Times são balanceados automaticamente por vaga: host no Lado A; vagas 2 e 4 no Lado B; vaga 3 no Lado A.
-- Durante a partida, os jogadores veem os avatares, posição, direção da mira, caminhada/corrida/agachamento, arma equipada, disparos, recargas, granadas, vida, mortes, respawns, bandeiras e placar dos outros participantes.
-- O host controla a simulação de dano, o placar, as bandeiras e o cronômetro. O HUD online lista nome, time, arma, ação e vida de cada participante.
-- Requer internet, WebRTC e contexto seguro (HTTPS). Para jogar de aparelhos diferentes pela internet, publique a pasta em um endereço HTTPS (por exemplo, GitHub Pages ou Netlify); localhost serve para testes locais.
-- PeerJS Cloud faz apenas a sinalização inicial; depois os dados seguem diretamente entre os aparelhos via WebRTC. Algumas redes móveis/roteadores com NAT restritivo podem exigir um servidor TURN próprio; nesse caso a sala pode conectar mas o canal P2P falhar.
-- O código da sala identifica a conexão, não é uma conta nem um servidor dedicado. O host precisa manter o jogo aberto até terminar a partida. Não há matchmaking público nem gravação de partidas.
-- PeerJS é carregado sob demanda pela CDN na versão 1.5.5; o modo offline continua funcionando sem carregar PeerJS.
+--- MULTIPLAYER COM FIRESTORE + PEERJS (1v1 / 2v2) ---
+- O segundo botão do menu principal agora é JOGO ONLINE; a tela foi renomeada para SALAS ONLINE.
+- A tela SALAS ONLINE mantém uma lista em tempo real das salas/servidores ativos publicados na coleção Firestore `voxelStrikeRooms`.
+- Para criar uma sala, escolha 1v1 ou 2v2, informe um apelido simples e toque em CRIAR SERVIDOR. O jogo gera um código VS-XXXXXXXX e publica no Firestore o código, Peer ID, host, modo, limite e quantidade de jogadores.
+- Para entrar, toque em ENTRAR numa sala disponível ou digite o código. Salas em partida/cheias não aceitam novas conexões.
+- Não foi criada tela de login. O jogo usa somente Cloud Firestore como banco Firebase (não usa Firebase Authentication nem Realtime Database).
+- PeerJS continua responsável pelo handshake/sinalização WebRTC e pelo canal P2P de dados. O Firestore funciona como diretório de salas e presença/descoberta; não é usado para gravar posição/tiros a cada frame.
+- A configuração do App Web do Firebase já está inserida em `firebase-config.js` para o projeto `star-super-v3-4a723`. Crie/ative o Cloud Firestore, publique as regras descritas em `FIRESTORE-REGRAS.txt` (o exemplo é somente para teste privado) e publique o jogo por HTTPS.
+- A configuração Firebase Web não é uma senha. A segurança depende das regras do Firestore. Sem login, o exemplo de regras de teste não autentica o dono da sala; qualquer cliente público pode manipular os documentos que as regras permitirem.
+- O host mantém a sala publicada com heartbeat a cada 18 segundos. Salas sem heartbeat por mais de 70 segundos deixam de aparecer na lista.
+- O host controla dano, eliminações, bandeiras, placar e cronômetro. Os participantes visualizam movimentos, direção da mira, agachamento/corrida, armas, disparos, recargas, granadas, vida, mortes e respawns através dos snapshots PeerJS/WebRTC.
+- PeerJS Cloud ainda é usado para o primeiro handshake. Algumas redes móveis/roteadores restritivos podem exigir TURN para conectar; a lista Firestore não substitui STUN/TURN ou o serviço de sinalização PeerJS.
+- A tela SALAS ONLINE mostra os servidores disponíveis enquanto aberta; o listener do Firestore é encerrado ao sair da tela e durante a partida para evitar leituras desnecessárias.

@@ -49,6 +49,7 @@ label{display:block;margin:10px}
 #m5{width:min(94vw,520px);max-height:92vh;overflow:auto;padding:22px 18px;background:linear-gradient(145deg,#17261c,#080d09);border:2px solid #78975f;box-shadow:0 18px 70px #000c}
 #m5 h1{font-size:clamp(28px,7vw,42px);margin-bottom:4px}#netSubtitle{color:#a9bd9b;font-size:11px;margin-bottom:16px}
 .net-row{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin:9px 0}.net-input{min-width:0;width:min(72vw,280px);padding:11px 12px;background:#101710;color:#fff;border:2px solid #53694a;font:bold 15px 'Courier New',monospace;text-align:center;text-transform:uppercase}.net-small{font-size:11px;color:#a8b59e}.net-panel{margin:14px auto 8px;padding:12px;background:#0007;border:1px solid #58734c;text-align:left}.net-code{font-size:24px;font-weight:bold;letter-spacing:3px;color:#d3f3a9}.net-slots{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:10px 0}.net-slot{padding:8px;background:#151e17;border:1px solid #344632;font-size:11px}.net-slot.a{border-left:4px solid #399cff}.net-slot.b{border-left:4px solid #ff5555}.net-status{min-height:30px;margin:12px 0;color:#c8dbbc;font-size:12px;overflow-wrap:anywhere}.net-wait{color:#ffdb83}.net-online{color:#9ee18c}#netStart{width:min(82vw,340px)}#netJoin,#netHost{min-width:min(40vw,180px)}
+.net-server-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0 7px;text-align:left}.net-server-head strong{font-size:12px;letter-spacing:1px;color:#d8e9cb}.net-refresh{border:1px solid #617e54;background:#26372a;color:#eaf5e1;border-radius:4px;padding:6px 9px;font:bold 10px 'Courier New',monospace;cursor:pointer}.net-server-list{display:flex;flex-direction:column;gap:7px;max-height:30vh;min-height:80px;overflow:auto;padding:2px 3px 2px 0;text-align:left}.net-empty{border:1px dashed #52634c;padding:14px 10px;color:#9eaf96;font-size:11px;text-align:center}.net-server-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:9px;background:linear-gradient(120deg,#1b2a1e,#101812);border:1px solid #43583d;border-left:4px solid #83ad5d}.net-server-card.playing{border-left-color:#bd9b53}.net-server-meta{min-width:0}.net-server-title{font:bold 12px 'Courier New',monospace;color:#e4f3d8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.net-server-details{font:10px 'Courier New',monospace;color:#a8b99e;margin-top:4px;line-height:1.4}.net-server-state{font-size:9px;letter-spacing:.7px;color:#9fe08b;margin-top:3px}.net-server-card.playing .net-server-state{color:#f1ca7a}.net-join-room{min-width:72px;border:2px solid #000;background:#628e41;color:#fff;padding:8px 9px;font:bold 11px 'Courier New',monospace;cursor:pointer}.net-join-room:disabled{opacity:.4;cursor:not-allowed}.net-server-foot{margin-top:3px;color:#7f9577;font-size:9px}
 
 .b{position:absolute;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#fff3;border:3px solid #fffa;font:bold 12px 'Courier New',monospace;text-shadow:1px 1px #000}
 .b.a{background:#fff8}
@@ -117,7 +118,7 @@ select{background:#222;color:#fff;border:2px solid #555;font:14px 'Courier New',
  <div id="ldTip">Só na 1ª vez: depois tudo fica salvo e o jogo abre direto, até sem internet.</div></div>
 <div id="menu">
  <div id="m1"><h1>VOXEL STRIKE</h1><div style="color:#9c6;margin-bottom:14px">FPS VOXEL • MOBILE FIRST</div>
-  <button class="btn" id="bPlay">JOGAR</button><br><button class="btn" id="bLoad">LOADOUT</button><br><button class="btn" id="bOnline">ONLINE · 1v1 / 2v2</button><br><button class="btn" id="bSkin">SKINS</button><br><button class="btn" id="bCfg">AJUSTES</button>
+  <button class="btn" id="bPlay">JOGAR</button><br><button class="btn" id="bOnline">JOGO ONLINE</button><br><button class="btn" id="bLoad">LOADOUT</button><br><button class="btn" id="bSkin">SKINS</button><br><button class="btn" id="bCfg">AJUSTES</button>
   <div style="font-size:11px;margin-top:12px;color:#999">PC: WASD • Mouse • clique esquerdo dispara • direito mira • R recarga • F inspeciona • Shift corre • Espaço pula (auto-salto de 1 bloco)</div></div>
  <div id="m2" hidden><h1 style="font-size:30px">SKINS</h1><div id="grid"></div>
   <label class="btn" style="min-width:0">+ SKIN (PNG normal/HD)<input type="file" id="up" accept="image/png" hidden></label>
@@ -138,23 +139,25 @@ select{background:#222;color:#fff;border:2px solid #555;font:14px 'Courier New',
   <label>Modo de jogo <select id="mode"><option value="slaughter">Matança — vence quem fizer mais abates</option><option value="ctf">Captura da bandeira — 3 capturas para vencer</option></select></label>
   <button class="btn" data-back>VOLTAR</button></div>
  <div id="m5" hidden>
-  <h1>ONLINE</h1><div id="netSubtitle">PARTIDAS P2P · PEERJS / WEBRTC</div>
+  <h1>SALAS ONLINE</h1><div id="netSubtitle">SERVIDORES PÚBLICOS · FIRESTORE + PEERJS · 1v1 / 2v2</div>
   <label>Seu nome <input class="net-input" id="netName" maxlength="16" value="Soldado" autocomplete="nickname"></label>
-  <label>Formato da sala <select id="netSize"><option value="2">1 vs 1 · 2 jogadores</option><option value="4">2 vs 2 · 4 jogadores</option></select></label>
-  <div class="net-row"><button class="btn" id="netHost">CRIAR SALA</button></div>
-  <div class="net-small">OU ENTRE EM UMA SALA EXISTENTE</div>
+  <label>Modo da sala <select id="netSize"><option value="2">1 vs 1 · 2 jogadores</option><option value="4">2 vs 2 · 4 jogadores</option></select></label>
+  <div class="net-row"><button class="btn" id="netHost">CRIAR SERVIDOR</button></div>
+  <div class="net-status" id="netStatus">Carregando lista de servidores do Firestore...</div>
+  <div class="net-server-head"><strong>SERVIDORES ATIVOS</strong><button class="net-refresh" id="netRefresh" type="button">ATUALIZAR</button></div>
+  <div id="netServerList" class="net-server-list"><div class="net-empty">Conectando ao Firestore...</div></div>
+  <div class="net-small" style="margin:12px 0 4px">ENTRAR COM CÓDIGO</div>
   <div class="net-row"><input class="net-input" id="netCode" maxlength="12" placeholder="CÓDIGO DA SALA"><button class="btn" id="netJoin">ENTRAR</button></div>
-  <div class="net-status" id="netStatus">Crie uma sala ou digite o código que o host compartilhou.</div>
   <div class="net-panel" id="netRoomPanel" hidden>
    <div class="net-small">CÓDIGO DA SALA · COMPARTILHE COM SEUS AMIGOS</div>
-   <div class="net-row" style="justify-content:space-between"><span class="net-code" id="netRoomCode">VS-XXXXXX</span><button class="btn" id="netCopy" style="min-width:90px;font-size:12px">COPIAR</button></div>
+   <div class="net-row" style="justify-content:space-between"><span class="net-code" id="netRoomCode">VS-XXXXXXXX</span><button class="btn" id="netCopy" style="min-width:90px;font-size:12px">COPIAR</button></div>
    <div class="net-small" id="netRoomInfo">HOST · AGUARDANDO JOGADORES</div>
    <div class="net-slots" id="netSlots"></div>
    <button class="btn" id="netStart" disabled>INICIAR PARTIDA</button>
   </div>
-  <button class="btn secondary" id="netLeave" hidden>SAIR DA SALA</button>
+  <button class="btn secondary" id="netLeave" hidden>SAIR DO SERVIDOR</button>
   <br><button class="btn" data-back>VOLTAR</button>
-  <div class="net-small" style="margin-top:12px">Necessário internet e navegador com HTTPS/WebRTC. O host mantém a sala aberta enquanto estiver conectado.</div>
+  <div class="net-small" style="margin-top:12px">O Firestore mantém a lista de salas em tempo real. PeerJS conecta os jogadores por WebRTC. Sem tela de login.</div>
  </div>
 </div>
 <div id="ui" hidden>
@@ -174,5 +177,6 @@ select{background:#222;color:#fff;border:2px solid #555;font:14px 'Courier New',
 <script src="tz/index.js"></script>
 <script src="tz/att.js"></script>
 <script src="tz/tz.js"></script>
+<script src="firebase-config.js"></script>
 <script src="game.js"></script>
 </body></html>

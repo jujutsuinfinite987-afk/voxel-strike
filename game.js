@@ -98,7 +98,7 @@ const clampBots=n=>Math.max(2,Math.min(200,Math.round((Number(n)||16)/2)*2));
 let ren,scene,cam,holder,run=false,inited=false,AC,NB,cur=0,aimOn=false,aimT=0,bobT=0,walkT=0,camBob=0,weatherLines=null,weatherOffsets=null,weatherY=null,mvAmt=0,firing=false,sprint=false,crouch=false,bloom=0,punch=0,sup=0,bt=0,artT=20,seq=0,silentNextStart=false;
 const clock=new T.Clock(),keys={},bots=[],fx=[],pool=[],bul=[],gren=[],crates=[],WS=[null,null],SK={},Pl={x:0,y:0,z:0,vy:0,hp:100,ar:50,gr:2,st:100,dead:false,k:0,d:0,yaw:0,pitch:0,rec:0,on:true,rt:0,shake:0,eye:1.62,fcd:0,act:null,burst:0,team:'A',carriedFlag:null};
 const mv={x:0,y:0},G=()=>WS[cur],rv=s=>new T.Vector3((Math.random()-.5)*s,Math.random()*s,(Math.random()-.5)*s),V=(x,y,z)=>new T.Vector3(x,y,z);
-const NET={enabled:false,role:'',peer:null,conn:null,conns:new Map(),roster:new Map(),remotePlayers:new Map(),localId:'',hostId:'',roomId:'',maxPlayers:2,slot:0,team:'A',started:false,mode:'slaughter',name:'Soldado',stateAcc:0,matchAcc:0,shotSeq:0,grenadeSeq:0,nextShotAt:new Map(),pendingRespawn:false,roomClosing:false};
+const NET={enabled:false,role:'',peer:null,conn:null,conns:new Map(),roster:new Map(),remotePlayers:new Map(),localId:'',hostId:'',peerId:'',roomId:'',roomRef:null,maxPlayers:2,slot:0,team:'A',started:false,mode:'slaughter',name:'Soldado',stateAcc:0,matchAcc:0,shotSeq:0,grenadeSeq:0,nextShotAt:new Map(),pendingRespawn:false,roomClosing:false,fsDb:null,fsApi:null,fsApp:null,fsPromise:null,roomsUnsub:null,roomsPruneTimer:null,roomsData:[],roomHeartbeatTimer:null};
 let grenadeView=null,grenadeViewSkin=null;
 /* ========== SKINS / PERSONAGEM (original) ========== */
 function paint(o,k=1){const c=document.createElement('canvas');c.width=c.height=64*k;const g=c.getContext('2d');g.scale(k,k);const R=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
@@ -416,6 +416,75 @@ function update(dt){Pl.fcd-=dt;Pl.dryT=(Pl.dryT||0)-dt;bt+=dt;const w=G();if(fir
  if(!NET.started)for(const b of bots)updateBot(b,dt);updateRemoteActors(dt);updateFlags();for(let i=bul.length-1;i>=0;i--)stepBullet(bul[i],dt,i);updGren(dt);for(const m of pool){if(!m.visible)continue;m.v.y-=m.gr*dt;m.position.addScaledVector(m.v,dt);const g=hgt(m.position.x,m.position.z);if(m.position.y<g+m.s/2){m.position.y=g+m.s/2;m.v.y*=-m.b;m.v.x*=.6;m.v.z*=.6}m.life-=dt;m.scale.setScalar(m.s*Math.min(1,m.life/.3));if(m.life<=0)m.visible=false}
  if(!NET.started||NET.role==='host'){MATCH.time=Math.max(0,MATCH.time-dt);checkMatchEnd()}if(NET.started)sendNetworkTick(dt);const mode=cfg.mode==='ctf'?'BANDEIRA':'MATANÇA',score=cfg.mode==='ctf'?`${MATCH.caps.A} × ${MATCH.caps.B} CAP`:`${MATCH.score.A} × ${MATCH.score.B}`;$('#hp').textContent='❤ '+Math.ceil(Pl.hp)+' · LADO '+Pl.team;$('#sc').textContent=`A ${score} B · ${formatTime(MATCH.time)} · ${mode}`;}
 function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.05);if(previewActive&&previewScene){if(previewRig)previewRig.update(dt);if(previewWrap){previewT+=dt;previewWrap.rotation.set(previewPitch,previewYaw+(previewDrag?0:Math.sin(previewT*.7)*.22),.02)}ren.render(previewScene,previewCam);return}if(run&&G())update(dt);ren.render(scene,cam)}
+/* ========== FIRESTORE: DIRETÓRIO PÚBLICO DE SALAS ========== */
+const VOXEL_ROOMS_COLLECTION='voxelStrikeRooms';
+const FIREBASE_WEB_SDK_VERSION='13.4.0';
+async function ensureVoxelFirestore(){
+ if(NET.fsDb&&NET.fsApi)return NET.fsApi;
+ if(NET.fsPromise)return NET.fsPromise;
+ NET.fsPromise=(async()=>{
+  const cfg=window.VOXEL_FIREBASE_CONFIG;
+  const required=['apiKey','projectId','appId'];
+  const missing=required.filter(k=>!cfg||!cfg[k]||String(cfg[k]).startsWith('COLE_')||String(cfg[k]).startsWith('SEU_'));
+  if(missing.length)throw new Error('Falta configurar Firebase. Abra firebase-config.js e cole apiKey, projectId e appId do seu app Web.');
+  const base='https://www.gstatic.com/firebasejs/'+FIREBASE_WEB_SDK_VERSION+'/';
+  const [appSdk,fs]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-firestore.js')]);
+  const appName='voxel-strike-firestore';
+  NET.fsApp=appSdk.getApps().find(a=>a.name===appName)||appSdk.initializeApp(cfg,appName);
+  NET.fsDb=fs.getFirestore(NET.fsApp);NET.fsApi=fs;
+  return fs;
+ })().catch(err=>{NET.fsPromise=null;throw err});
+ return NET.fsPromise;
+}
+function activeRoomQuery(){const fs=NET.fsApi;return fs.query(fs.collection(NET.fsDb,VOXEL_ROOMS_COLLECTION),fs.where('status','in',['waiting','playing']))}
+function renderNetServers(rows){
+ const list=$('#netServerList');if(!list)return;list.replaceChildren();
+ if(!rows.length){const empty=document.createElement('div');empty.className='net-empty';empty.textContent='Nenhum servidor ativo agora. Crie uma sala para aparecer aqui.';list.append(empty);return}
+ for(const room of rows){
+  const card=document.createElement('div');card.className='net-server-card'+(room.status==='playing'?' playing':'');
+  const meta=document.createElement('div');meta.className='net-server-meta';
+  const title=document.createElement('div');title.className='net-server-title';title.textContent=(room.hostName||'HOST')+' · '+(room.roomCode||'SALA');
+  const details=document.createElement('div');details.className='net-server-details';details.textContent=(room.maxPlayers===4?'2v2':'1v1')+' · '+Math.min(room.playerCount||1,room.maxPlayers||2)+'/'+(room.maxPlayers||2)+' jogadores · '+(room.gameMode==='ctf'?'Captura da bandeira':'Matança');
+  const state=document.createElement('div');state.className='net-server-state';state.textContent=room.status==='playing'?'EM PARTIDA':'AGUARDANDO JOGADORES';
+  meta.append(title,details,state);
+  const join=document.createElement('button');join.type='button';join.className='net-join-room';join.textContent='ENTRAR';
+  const full=(Number(room.playerCount)||1)>=(Number(room.maxPlayers)||2);
+  join.disabled=room.status!=='waiting'||full||NET.enabled;
+  if(room.status==='playing')join.textContent='EM JOGO';else if(full)join.textContent='CHEIA';
+  join.addEventListener('click',()=>joinOnlineRoom(room.roomCode).catch(e=>{console.error(e);netStatus('Não foi possível entrar: '+e.message,'net-wait')}));
+  card.append(meta,join);list.append(card);
+ }
+}
+async function startNetDirectory(force=false){
+ const list=$('#netServerList');if(!list)return;
+ try{
+  await ensureVoxelFirestore();
+  if(force&&NET.roomsUnsub){NET.roomsUnsub();NET.roomsUnsub=null}
+  if(NET.roomsUnsub)return;
+  if(list.childElementCount===0){const loading=document.createElement('div');loading.className='net-empty';loading.textContent='Buscando servidores ativos...';list.append(loading)}
+  NET.roomsUnsub=NET.fsApi.onSnapshot(activeRoomQuery(),snapshot=>{
+   const now=Date.now(),rows=[];
+   snapshot.forEach(docSnap=>{const d=docSnap.data()||{};let age=0;try{age=d.lastSeen&&typeof d.lastSeen.toMillis==='function'?now-d.lastSeen.toMillis():0}catch(_){}
+    if(age>70000)return;
+    rows.push({id:docSnap.id,roomCode:String(d.roomCode||docSnap.id),peerId:String(d.peerId||''),hostName:String(d.hostName||'HOST').slice(0,16),maxPlayers:Number(d.maxPlayers)||2,playerCount:Number(d.playerCount)||1,status:d.status==='playing'?'playing':'waiting',gameMode:d.gameMode==='ctf'?'ctf':'slaughter',createdAt:d.createdAt&&d.createdAt.toMillis?d.createdAt.toMillis():0,lastSeenAt:d.lastSeen&&d.lastSeen.toMillis?d.lastSeen.toMillis():0});
+   });
+   rows.sort((a,b)=>b.createdAt-a.createdAt);NET.roomsData=rows;renderNetServers(rows);
+   if(!NET.enabled)netStatus(rows.length+' servidor(es) ativo(s) encontrado(s) no Firestore.','net-online');
+  },error=>{console.error('Firestore salas:',error);netStatus('Erro ao ler as salas do Firestore: '+(error.code||error.message),'net-wait');renderNetServers([])});
+  if(NET.roomsPruneTimer)clearInterval(NET.roomsPruneTimer);NET.roomsPruneTimer=setInterval(()=>{const now=Date.now();renderNetServers((NET.roomsData||[]).filter(r=>!r.lastSeenAt||now-r.lastSeenAt<70000))},15000);
+ }catch(e){console.error(e);renderNetServers([]);netStatus(e.message,'net-wait')}
+}
+async function refreshNetDirectory(){const b=$('#netRefresh');if(b){b.disabled=true;b.textContent='BUSCANDO...'}try{await startNetDirectory(true)}finally{if(b){b.disabled=false;b.textContent='ATUALIZAR'}}}
+function makeRoomCode(){return 'VS-'+Math.random().toString(36).slice(2,10).toUpperCase().padEnd(8,'X').slice(0,8)}
+async function updateRoomDirectory(status=null){
+ if(!NET.roomRef||!NET.fsApi)return;
+ const patch={playerCount:Math.max(1,Math.min(NET.maxPlayers,NET.roster.size||1)),hostName:NET.name||'HOST',lastSeen:NET.fsApi.serverTimestamp(),updatedAt:NET.fsApi.serverTimestamp()};
+ if(status)patch.status=status;
+ await NET.fsApi.updateDoc(NET.roomRef,patch);
+}
+function startRoomHeartbeat(){if(NET.roomHeartbeatTimer)clearInterval(NET.roomHeartbeatTimer);NET.roomHeartbeatTimer=setInterval(()=>updateRoomDirectory().catch(e=>console.warn('Heartbeat Firestore:',e)),18000)}
+function stopNetDirectory(){if(NET.roomsUnsub){try{NET.roomsUnsub()}catch(_){}NET.roomsUnsub=null}if(NET.roomsPruneTimer){clearInterval(NET.roomsPruneTimer);NET.roomsPruneTimer=null}NET.roomsData=[]}
+
 /* ========== PEERJS / ONLINE 1v1 E 2v2 ========== */
 let peerLibraryPromise=null;
 function loadPeerLibrary(){
@@ -438,7 +507,7 @@ function renderNetRoster(){
 }
 function renderOnlineHud(){const panel=$('#netHud');if(!panel)return;if(!NET.enabled||!NET.started){panel.hidden=true;panel.replaceChildren();return}panel.hidden=false;panel.replaceChildren();const rows=[];for(const meta of NET.roster.values()){const state=meta.id===NET.localId?localNetState():NET.remotePlayers.get(meta.id);if(!state)continue;rows.push({id:meta.id,name:meta.name,team:meta.team,state})}rows.sort((a,b)=>a.team.localeCompare(b.team)||a.name.localeCompare(b.name));for(const p of rows){const s=p.state,action=s.dead?'ELIMINADO':s.action==='rl'||s.action==='rm'?'RECARREGANDO':s.action==='grenade'?'GRANADA':s.action==='draw'?'TROCANDO':s.action==='insp'?'INSPECIONANDO':s.aim?'MIRANDO':s.firing?'ATIRANDO':s.sprint?'CORRENDO':s.crouch?'AGACHADO':'MOVENDO';const row=document.createElement('div');row.className='net-hud-row '+(p.team==='A'?'a':'b');const title=document.createElement('strong');title.textContent=(p.team==='A'?'A':'B')+' · '+String(p.name||'Soldado').slice(0,16);const detail=document.createElement('span');detail.textContent=(TZ.idx[s.weapon]?.name||s.weapon||'Sem arma')+' · '+action;const hp=document.createElement('i');hp.style.width=Math.max(0,Math.min(100,Number(s.hp)||0))+'%';row.append(title,detail,hp);panel.append(row)}}
 function netPeerError(err){const msg=err&&err.type?err.type:err&&err.message?err.message:'erro desconhecido';console.warn('PeerJS:',err);if(msg==='peer-unavailable')netStatus('Sala não encontrada. Confira o código e tente novamente.','net-wait');else if(msg==='browser-incompatible')netStatus('Este navegador não oferece suporte ao WebRTC necessário.','net-wait');else if(msg==='network'||msg==='server-error'||msg==='socket-error')netStatus('Falha na conexão com o servidor de sinalização. Tente novamente.','net-wait');else netStatus('Conexão online: '+msg,'net-wait')}
-function netResetState(){for(const c of NET.conns.values())try{c.close()}catch(_){}if(NET.conn)try{NET.conn.close()}catch(_){}if(NET.peer&&!NET.peer.destroyed)try{NET.peer.destroy()}catch(_){}NET.enabled=false;NET.role='';NET.peer=null;NET.conn=null;NET.conns.clear();NET.roster.clear();NET.remotePlayers.forEach((rp,id)=>removeRemoteActor(id));NET.localId='';NET.hostId='';NET.roomId='';NET.slot=0;NET.team='A';NET.started=false;NET.mode='slaughter';NET.stateAcc=0;NET.matchAcc=0;NET.pendingRespawn=false;NET.nextShotAt.clear();NET.shotSeq=NET.grenadeSeq=0;NET.roomClosing=false;renderNetRoster()}
+function netResetState(){if(NET.roomHeartbeatTimer){clearInterval(NET.roomHeartbeatTimer);NET.roomHeartbeatTimer=null}for(const c of NET.conns.values())try{c.close()}catch(_){}if(NET.conn)try{NET.conn.close()}catch(_){}if(NET.peer&&!NET.peer.destroyed)try{NET.peer.destroy()}catch(_){}NET.enabled=false;NET.role='';NET.peer=null;NET.conn=null;NET.conns.clear();NET.roster.clear();NET.remotePlayers.forEach((rp,id)=>removeRemoteActor(id));NET.localId='';NET.hostId='';NET.peerId='';NET.roomId='';NET.roomRef=null;NET.slot=0;NET.team='A';NET.started=false;NET.mode='slaughter';NET.stateAcc=0;NET.matchAcc=0;NET.pendingRespawn=false;NET.nextShotAt.clear();NET.shotSeq=NET.grenadeSeq=0;NET.roomClosing=false;renderNetRoster()}
 function netBroadcast(packet,excludeId=null){if(NET.role!=='host')return;for(const[id,c]of NET.conns){if(id===excludeId||!c||!c.open)continue;try{c.send(packet)}catch(e){console.warn('Falha ao enviar pacote a',id,e)}}}
 function netSendHost(packet){if(NET.role!=='client'||!NET.conn||!NET.conn.open)return false;try{NET.conn.send(packet);return true}catch(e){console.warn(e);return false}}
 function netSetRoster(list){if(!Array.isArray(list))return;const keep=new Set();for(const raw of list){if(!raw||!raw.id)continue;const p={id:String(raw.id),name:String(raw.name||'Soldado').slice(0,16),slot:Number(raw.slot)||0,team:raw.team==='B'?'B':'A',connected:raw.connected!==false,skin:raw.skin||null};NET.roster.set(p.id,p);keep.add(p.id)}for(const[id]of NET.roster)if(!keep.has(id))NET.roster.delete(id);for(const[id,rp]of [...NET.remotePlayers])if(!keep.has(id)){if(rp.carriedFlag)dropFlag(rp);removeRemoteActor(id)}renderNetRoster()}
@@ -447,9 +516,9 @@ function attachHostConnection(conn){
  conn.on('open',()=>{
   if(NET.role!=='host'||NET.started||NET.roster.size>=NET.maxPlayers){try{conn.send({t:'reject',reason:NET.started?'A partida já começou.':'Sala cheia.'})}catch(_){}conn.close();return}
   const slot=netRoomSlots().find(x=>x.slot>0&&!x.player)?.slot;if(slot===undefined){try{conn.send({t:'reject',reason:'Sala cheia.'})}catch(_){}conn.close();return}
-  const id=conn.peer,meta=conn.metadata||{},player={id,name:String(meta.name||'Jogador').replace(/[<>]/g,'').slice(0,16)||'Jogador',slot,team:teamForSlot(slot),connected:true,skin:meta.skin||null};NET.conns.set(id,conn);NET.roster.set(id,player);
+  const id=conn.peer,meta=conn.metadata||{},player={id,name:String(meta.name||'Jogador').replace(/[<>]/g,'').slice(0,16)||'Jogador',slot,team:teamForSlot(slot),connected:true,skin:meta.skin||null};NET.conns.set(id,conn);NET.roster.set(id,player);updateRoomDirectory(NET.started?'playing':'waiting').catch(e=>console.warn(e));
   conn.on('data',data=>handleNetPacket(data,id));
-  conn.on('close',()=>{NET.conns.delete(id);NET.roster.delete(id);const leaving=NET.remotePlayers.get(id);if(leaving&&leaving.carriedFlag)dropFlag(leaving);removeRemoteActor(id);renderNetRoster();netBroadcast({t:'roster',players:netPlayerList()});if(NET.started)netBroadcast({t:'feed',text:player.name+' saiu da sala.'})});
+  conn.on('close',()=>{NET.conns.delete(id);NET.roster.delete(id);const leaving=NET.remotePlayers.get(id);if(leaving&&leaving.carriedFlag)dropFlag(leaving);removeRemoteActor(id);renderNetRoster();updateRoomDirectory(NET.started?'playing':'waiting').catch(e=>console.warn(e));netBroadcast({t:'roster',players:netPlayerList()});if(NET.started)netBroadcast({t:'feed',text:player.name+' saiu da sala.'})});
   conn.on('error',netPeerError);
   try{conn.send({t:'welcome',room:NET.roomId,hostId:NET.localId,maxPlayers:NET.maxPlayers,slot,team:player.team,mode:cfg.mode,players:netPlayerList()})}catch(e){console.warn(e)}
   netBroadcast({t:'roster',players:netPlayerList()});renderNetRoster();netStatus(player.name+' entrou na sala.','net-online');
@@ -457,39 +526,42 @@ function attachHostConnection(conn){
  conn.on('error',netPeerError);
 }
 async function createOnlineRoom(){
- const btn=$('#netHost');btn.disabled=true;netStatus('Conectando ao servidor PeerJS...');
+ const btn=$('#netHost');btn.disabled=true;netStatus('Conectando ao Firestore e ao servidor PeerJS...');
  try{
-  const PeerCtor=await loadPeerLibrary();if(!window.isSecureContext&&location.hostname!=='localhost')throw new Error('O modo online exige HTTPS (ou localhost) para usar WebRTC.');
-  netResetState();btn.disabled=true;NET.enabled=true;NET.role='host';NET.maxPlayers=Number($('#netSize').value)===4?4:2;NET.name=netName();
-  let opened=null,lastErr=null;
-  for(let attempt=0;attempt<6&&!opened;attempt++){
-   const suffix=Math.random().toString(36).slice(2,8).toUpperCase().padEnd(6,'X').slice(0,6),id='VS-'+suffix,peer=new PeerCtor(id,{debug:1});NET.peer=peer;
-   try{opened=await new Promise((resolve,reject)=>{let done=false;const timer=setTimeout(()=>{if(!done){done=true;reject(new Error('Tempo esgotado ao criar sala.'))}},14000);peer.on('open',pid=>{if(done)return;done=true;clearTimeout(timer);resolve(pid)});peer.on('error',err=>{if(done){netPeerError(err);return}done=true;clearTimeout(timer);reject(err)})})}catch(e){lastErr=e;try{peer.destroy()}catch(_){}NET.peer=null;if(e&&e.type!=='unavailable-id'&&e.type!=='id-taken'&&e.message!=='Tempo esgotado ao criar sala.')throw e}
-  }
-  if(!opened)throw lastErr||new Error('Não foi possível reservar um código de sala.');
-  NET.localId=opened;NET.hostId=opened;NET.roomId=opened;NET.slot=0;NET.team='A';NET.roster.set(opened,{id:opened,name:NET.name,slot:0,team:'A',connected:true,skin:cfg.skin});
-  NET.peer.on('connection',attachHostConnection);NET.peer.on('disconnected',()=>{netStatus('Sinalização desconectada. Tentando reconectar...','net-wait');try{NET.peer.reconnect()}catch(_){}});NET.peer.on('error',netPeerError);
-  $('#netRoomPanel').hidden=false;renderNetRoster();netStatus('Sala criada. Compartilhe o código e aguarde '+(NET.maxPlayers-1)+' jogador(es).','net-online');
- }catch(e){if(NET.peer&&!NET.peer.destroyed)try{NET.peer.destroy()}catch(_){}NET.peer=null;NET.enabled=false;NET.role='';renderNetRoster();netStatus('Não foi possível criar a sala: '+e.message,'net-wait');console.error(e)}finally{btn.disabled=NET.enabled}
+  const fs=await ensureVoxelFirestore();const PeerCtor=await loadPeerLibrary();if(!window.isSecureContext&&location.hostname!=='localhost')throw new Error('O modo multiplayer exige HTTPS (ou localhost) para usar WebRTC.');
+  netResetState();NET.enabled=true;NET.role='host';NET.maxPlayers=Number($('#netSize').value)===4?4:2;NET.name=netName();NET.mode=cfg.mode;
+  const peer=new PeerCtor(undefined,{debug:1});NET.peer=peer;
+  const opened=await new Promise((resolve,reject)=>{let done=false;const timer=setTimeout(()=>{if(!done){done=true;reject(new Error('Tempo esgotado ao conectar ao PeerJS.'))}},16000);peer.on('open',id=>{if(done)return;done=true;clearTimeout(timer);resolve(id)});peer.on('error',err=>{if(done){netPeerError(err);return}done=true;clearTimeout(timer);reject(err)})});
+  NET.localId=opened;NET.hostId=opened;NET.peerId=opened;NET.roomId=makeRoomCode();NET.slot=0;NET.team='A';NET.roster.set(opened,{id:opened,name:NET.name,slot:0,team:'A',connected:true,skin:cfg.skin});
+  NET.roomRef=fs.doc(NET.fsDb,VOXEL_ROOMS_COLLECTION,NET.roomId);
+  await fs.setDoc(NET.roomRef,{roomCode:NET.roomId,peerId:NET.peerId,hostName:NET.name,maxPlayers:NET.maxPlayers,playerCount:1,status:'waiting',gameMode:cfg.mode,createdAt:fs.serverTimestamp(),updatedAt:fs.serverTimestamp(),lastSeen:fs.serverTimestamp()});
+  peer.on('connection',attachHostConnection);peer.on('disconnected',()=>{netStatus('Sinalização PeerJS desconectada. Tentando reconectar...','net-wait');try{peer.reconnect()}catch(_){}});peer.on('error',netPeerError);peer.on('close',()=>{if(NET.role==='host'&&NET.roomRef)NET.fsApi.deleteDoc(NET.roomRef).catch(()=>{})});
+  startRoomHeartbeat();$('#netRoomPanel').hidden=false;renderNetRoster();netStatus('Servidor criado no Firestore. Compartilhe o código e aguarde '+(NET.maxPlayers-1)+' jogador(es).','net-online');
+ }catch(e){if(NET.peer&&!NET.peer.destroyed)try{NET.peer.destroy()}catch(_){}if(NET.roomRef&&NET.fsApi)NET.fsApi.deleteDoc(NET.roomRef).catch(()=>{});NET.peer=null;NET.enabled=false;NET.role='';NET.roomRef=null;renderNetRoster();netStatus('Não foi possível criar o servidor: '+e.message,'net-wait');console.error(e)}finally{btn.disabled=NET.enabled}
 }
-async function joinOnlineRoom(){
- const btn=$('#netJoin'),room=String($('#netCode').value||'').trim().toUpperCase().replace(/\s+/g,'');if(!room){netStatus('Digite o código da sala primeiro.','net-wait');return}
- btn.disabled=true;netStatus('Conectando à sala '+room+'...');
+async function joinOnlineRoom(roomCodeOverride=null){
+ const btn=$('#netJoin'),room=String(roomCodeOverride||$('#netCode').value||'').trim().toUpperCase().replace(/\s+/g,'');if(!room){netStatus('Digite o código da sala primeiro.','net-wait');return}
+ btn.disabled=true;netStatus('Buscando '+room+' no Firestore...');
  try{
-  const PeerCtor=await loadPeerLibrary();if(!window.isSecureContext&&location.hostname!=='localhost')throw new Error('O modo online exige HTTPS (ou localhost) para usar WebRTC.');
-  netResetState();btn.disabled=true;NET.enabled=true;NET.role='client';NET.name=netName();NET.roomId=room;
-  const peer=new PeerCtor(undefined,{debug:1});NET.peer=peer;peer.on('error',netPeerError);peer.on('disconnected',()=>{netStatus('Sinalização desconectada. Tentando reconectar...','net-wait');try{peer.reconnect()}catch(_){}});
+  const fs=await ensureVoxelFirestore();const ref=fs.doc(NET.fsDb,VOXEL_ROOMS_COLLECTION,room);const roomSnap=await fs.getDoc(ref);
+  if(!roomSnap.exists())throw new Error('Servidor não encontrado no Firestore. Confira o código.');
+  const roomData=roomSnap.data()||{};if(roomData.status!=='waiting')throw new Error('Este servidor já está em partida.');
+  if((Number(roomData.playerCount)||1)>=(Number(roomData.maxPlayers)||2))throw new Error('Este servidor está cheio.');
+  if(!roomData.peerId)throw new Error('O servidor não publicou um Peer ID válido.');
+  const PeerCtor=await loadPeerLibrary();if(!window.isSecureContext&&location.hostname!=='localhost')throw new Error('O modo multiplayer exige HTTPS (ou localhost) para usar WebRTC.');
+  netResetState();NET.enabled=true;NET.role='client';NET.name=netName();NET.roomId=room;NET.peerId=String(roomData.peerId);
+  const peer=new PeerCtor(undefined,{debug:1});NET.peer=peer;peer.on('error',netPeerError);peer.on('disconnected',()=>{netStatus('Sinalização PeerJS desconectada. Tentando reconectar...','net-wait');try{peer.reconnect()}catch(_){}});
   const ownId=await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('Tempo esgotado ao conectar ao PeerJS.')),14000);peer.on('open',id=>{clearTimeout(timer);resolve(id)})});NET.localId=ownId;
-  const conn=peer.connect(room,{reliable:true,serialization:'json',metadata:{name:NET.name,skin:cfg.skin,protocol:1}});NET.conn=conn;
-  let welcomed=false;const welcomeTimer=setTimeout(()=>{if(!welcomed&&NET.enabled){netStatus('O host não respondeu. Confira se a sala ainda está aberta.','net-wait');try{conn.close()}catch(_){}netResetState();btn.disabled=false}},16000);
+  const conn=peer.connect(NET.peerId,{reliable:true,serialization:'json',metadata:{name:NET.name,skin:cfg.skin,protocol:2,room}});NET.conn=conn;
+  let welcomed=false;const welcomeTimer=setTimeout(()=>{if(!welcomed&&NET.enabled){netStatus('O host não respondeu. Confira se o servidor ainda está aberto.','net-wait');try{conn.close()}catch(_){}netResetState();btn.disabled=false}},16000);
   conn.on('open',()=>netStatus('Conexão estabelecida. Aguardando confirmação do host...','net-wait'));
-  conn.on('data',data=>{if(data&&data.t==='welcome'){welcomed=true;clearTimeout(welcomeTimer)}handleNetPacket(data,room)});
-  conn.on('close',()=>{clearTimeout(welcomeTimer);btn.disabled=false;if(NET.enabled){netStatus('Conexão com o host foi encerrada.','net-wait');NET.started=false;run=false;resetHeldInputs();$('#roundEnd').hidden=true;$('#deathScreen').hidden=true;$('#deathActions').hidden=true;netResetState();menu.hidden=false;ui.hidden=true;show('m5')}});
+  conn.on('data',data=>{if(data&&data.t==='welcome'){welcomed=true;clearTimeout(welcomeTimer)}handleNetPacket(data,NET.peerId)});
+  conn.on('close',()=>{clearTimeout(welcomeTimer);btn.disabled=false;if(NET.enabled){netStatus('Conexão com o host foi encerrada.','net-wait');NET.started=false;run=false;resetHeldInputs();$('#roundEnd').hidden=true;$('#deathScreen').hidden=true;$('#deathActions').hidden=true;netResetState();menu.hidden=false;ui.hidden=true;show('m5');startNetDirectory().catch(e=>netStatus(e.message,'net-wait'))}});
   conn.on('error',netPeerError);
-  $('#netRoomPanel').hidden=false;$('#netRoomCode').textContent=room;$('#netRoomInfo').textContent='PLAYER · CONECTANDO';$('#netStart').hidden=true;$('#netLeave').hidden=false;
- }catch(e){if(NET.peer&&!NET.peer.destroyed)try{NET.peer.destroy()}catch(_){}NET.peer=null;NET.conn=null;NET.enabled=false;NET.role='';renderNetRoster();netStatus('Não foi possível entrar: '+e.message,'net-wait');console.error(e);btn.disabled=false}
+  $('#netCode').value=room;$('#netRoomPanel').hidden=false;$('#netRoomCode').textContent=room;$('#netRoomInfo').textContent='PLAYER · CONECTANDO';$('#netStart').hidden=true;$('#netLeave').hidden=false;
+ }catch(e){if(NET.peer&&!NET.peer.destroyed)try{NET.peer.destroy()}catch(_){}NET.peer=null;NET.conn=null;NET.enabled=false;NET.role='';NET.peerId='';NET.roomId='';NET.roomRef=null;renderNetRoster();netStatus('Não foi possível entrar: '+e.message,'net-wait');console.error(e);btn.disabled=false}
 }
-function hostRemovePlayer(id){const conn=NET.conns.get(id),leaving=NET.remotePlayers.get(id);if(leaving&&leaving.carriedFlag)dropFlag(leaving);if(conn)try{conn.close()}catch(_){}NET.conns.delete(id);NET.roster.delete(id);removeRemoteActor(id);renderNetRoster();netBroadcast({t:'roster',players:netPlayerList()})}
+function hostRemovePlayer(id){const conn=NET.conns.get(id),leaving=NET.remotePlayers.get(id);if(leaving&&leaving.carriedFlag)dropFlag(leaving);if(conn)try{conn.close()}catch(_){}NET.conns.delete(id);NET.roster.delete(id);removeRemoteActor(id);renderNetRoster();updateRoomDirectory(NET.started?'playing':'waiting').catch(e=>console.warn(e));netBroadcast({t:'roster',players:netPlayerList()})}
 function netSend(packet){if(!NET.enabled)return false;if(NET.role==='host'){if(packet.t==='shot')hostHandleShot(NET.localId,packet);else if(packet.t==='grenade')hostHandleGrenade(NET.localId,packet);return true}return netSendHost(packet)}
 function applyNetPose(rp,data,authoritative=false){
  if(!rp||!data)return;const x=Number(data.x),z=Number(data.z),y=Number(data.y);if(Number.isFinite(x)&&Number.isFinite(z)&&x>1&&x<MW-1&&z>1&&z<MH-1){const dist=Math.hypot(x-rp.x,z-rp.z);if(authoritative||!NET.started||dist<14){rp.x=x;rp.z=z;rp.y=Number.isFinite(y)?Math.max(hgt(x,z)-.1,Math.min(hgt(x,z)+2.5,y)):hgt(x,z);rp.tx=x;rp.tz=z;rp.ty=rp.y}}
@@ -535,19 +607,19 @@ function handleNetPacket(packet,fromId){if(!packet||typeof packet!=='object'||!p
   case 'match':if(NET.role==='client'){applyMatchState(packet.match);applyNetFlags(packet.flags||[])}break;
   case 'roundEnd':if(NET.role==='client'){applyMatchState(packet.match);finishMatch(packet.winner,true)}break;
   case 'feed':if(packet.text)feed(packet.text);break;
-  case 'roomClosed':netStatus('O host encerrou a sala.','net-wait');NET.started=false;run=false;resetHeldInputs();$('#roundEnd').hidden=true;$('#deathScreen').hidden=true;$('#deathActions').hidden=true;menu.hidden=false;ui.hidden=true;netLeave(false);show('m5');break;
+  case 'roomClosed':netStatus('O host encerrou a sala.','net-wait');NET.started=false;run=false;resetHeldInputs();$('#roundEnd').hidden=true;$('#deathScreen').hidden=true;$('#deathActions').hidden=true;menu.hidden=false;ui.hidden=true;netLeave(false);show('m5');startNetDirectory().catch(e=>netStatus(e.message,'net-wait'));break;
   case 'leave':if(NET.role==='host')hostRemovePlayer(fromId);break;
  }
 }
 async function prepareOnlineRuntime(){if(!inited)init();if(AC&&AC.state==='suspended')await AC.resume();if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();NB=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}if(!WS[0]||WS[0].id!==cfg.ld.p.id||WS[1].id!==cfg.ld.s.id||JSON.stringify(WS[0].sel)!==JSON.stringify(cfg.ld.p.att)||JSON.stringify(WS[1].sel)!==JSON.stringify(cfg.ld.s.att)||WS[0].skin!==cfg.skin){await equipAll(true);WS.forEach(w=>w.skin=cfg.skin)}}
 function clearBotsOnline(){for(const b of bots){if(b.carriedFlag)dropFlag(b);scene.remove(b.g)}bots.length=0}
-function startRoundUI(){menu.hidden=true;ui.hidden=false;$('#deathScreen').hidden=true;$('#deathActions').hidden=true;$('#roundEnd').hidden=true;$('#bRematch').disabled=false;$('#bRematch').textContent='NOVA PARTIDA';renderOnlineHud();placeScreenToggle('game');syncScreenBtn();run=true;clock.getDelta()}
-async function startOnlineRoundHost(){if(NET.role!=='host'||NET.roster.size<NET.maxPlayers)return;const button=$('#netStart');button.disabled=true;button.textContent='PREPARANDO...';try{await prepareOnlineRuntime();clearBotsOnline();NET.started=true;NET.team='A';NET.mode=cfg.mode;NET.stateAcc=NET.matchAcc=0;NET.shotSeq=NET.grenadeSeq=0;NET.nextShotAt.clear();resetMatch(true);const used=[Pl];for(const[id,meta]of NET.roster){if(id===NET.localId)continue;let rp=NET.remotePlayers.get(id);if(!rp){rp={id,name:meta.name,team:meta.team,slot:meta.slot,x:MW*.75,y:0,z:MH*.5,tx:MW*.75,ty:0,tz:MH*.5,hp:100,ar:50,dead:false};NET.remotePlayers.set(id,rp)}rp.name=meta.name;rp.team=meta.team;const pos=spawnPos(used,rp.team==='B');Object.assign(rp,{x:pos[0],z:pos[1],y:hgt(pos[0],pos[1]),tx:pos[0],tz:pos[1],ty:hgt(pos[0],pos[1]),yaw:rp.team==='A'?0:Math.PI,hp:100,ar:50,dead:false,grenades:2,ammo:0,reserve:0,lastShotSeq:0,lastGrenadeSeq:0,crouch:false,sprint:false,aim:false,firing:false,action:'',actionProgress:0,weapon:'',carriedFlag:null});used.push(rp);await ensureRemoteActor(meta)}
+function startRoundUI(){if(NET.enabled)stopNetDirectory();menu.hidden=true;ui.hidden=false;$('#deathScreen').hidden=true;$('#deathActions').hidden=true;$('#roundEnd').hidden=true;$('#bRematch').disabled=false;$('#bRematch').textContent='NOVA PARTIDA';renderOnlineHud();placeScreenToggle('game');syncScreenBtn();run=true;clock.getDelta()}
+async function startOnlineRoundHost(){if(NET.role!=='host'||NET.roster.size<NET.maxPlayers)return;const button=$('#netStart');button.disabled=true;button.textContent='PREPARANDO...';try{await prepareOnlineRuntime();clearBotsOnline();NET.started=true;NET.team='A';NET.mode=cfg.mode;updateRoomDirectory('playing').catch(e=>console.warn('Firestore room update:',e));NET.stateAcc=NET.matchAcc=0;NET.shotSeq=NET.grenadeSeq=0;NET.nextShotAt.clear();resetMatch(true);const used=[Pl];for(const[id,meta]of NET.roster){if(id===NET.localId)continue;let rp=NET.remotePlayers.get(id);if(!rp){rp={id,name:meta.name,team:meta.team,slot:meta.slot,x:MW*.75,y:0,z:MH*.5,tx:MW*.75,ty:0,tz:MH*.5,hp:100,ar:50,dead:false};NET.remotePlayers.set(id,rp)}rp.name=meta.name;rp.team=meta.team;const pos=spawnPos(used,rp.team==='B');Object.assign(rp,{x:pos[0],z:pos[1],y:hgt(pos[0],pos[1]),tx:pos[0],tz:pos[1],ty:hgt(pos[0],pos[1]),yaw:rp.team==='A'?0:Math.PI,hp:100,ar:50,dead:false,grenades:2,ammo:0,reserve:0,lastShotSeq:0,lastGrenadeSeq:0,crouch:false,sprint:false,aim:false,firing:false,action:'',actionProgress:0,weapon:'',carriedFlag:null});used.push(rp);await ensureRemoteActor(meta)}
   const players=[{...NET.roster.get(NET.localId),state:localNetState()}];for(const[id,rp]of NET.remotePlayers){const meta=NET.roster.get(id);if(meta)players.push({...meta,state:{x:rp.x,y:rp.y,z:rp.z,yaw:rp.yaw,pitch:0,crouch:false,sprint:false,moving:0,aim:false,firing:false,lean:0,action:'',weapon:'',ammo:0,reserve:0,grenades:2,hp:100,ar:50,dead:false,skin:meta.skin||null}})}
   startRoundUI();netBroadcast({t:'start',mode:cfg.mode,players,match:{time:MATCH.time,score:MATCH.score,caps:MATCH.caps}});netStatus('Partida iniciada!','net-online');renderNetRoster();
  }catch(e){NET.started=false;button.disabled=false;button.textContent='TENTAR INICIAR';netStatus('Falha ao preparar jogo: '+e.message,'net-wait');throw e}}
 async function startOnlineRoundClient(packet){if(NET.started)return;await prepareOnlineRuntime();clearBotsOnline();NET.mode=packet.mode||cfg.mode;cfg.mode=NET.mode;const me=(packet.players||[]).find(p=>p.id===NET.localId);NET.slot=Number(me?.slot)||NET.slot;NET.team=me?.team||teamForSlot(NET.slot);NET.started=true;NET.shotSeq=NET.grenadeSeq=0;NET.stateAcc=NET.matchAcc=0;resetMatch(true);const st=me?.state||{};localRespawnFromPacket({...st,hp:100,ar:50});applyMatchState(packet.match||{});applyNetworkRosterSnapshot(packet.players||[]);startRoundUI();netSendHost({t:'state',state:localNetState()});netStatus('Você entrou na partida · Lado '+NET.team,'net-online')}
-function netLeave(showStatus=true){if(!NET.enabled&&!NET.peer)return;const role=NET.role;if(role==='host'&&!NET.roomClosing)netBroadcast({t:'roomClosed'});else if(role==='client')netSendHost({t:'leave'});NET.roomClosing=true;for(const c of NET.conns.values())try{c.close()}catch(_){}if(NET.conn)try{NET.conn.close()}catch(_){}if(NET.peer)try{NET.peer.destroy()}catch(_){}netResetState();if(showStatus)netStatus('Você saiu da sala.','net-wait')}
+function netLeave(showStatus=true){if(!NET.enabled&&!NET.peer)return;const role=NET.role,roomRef=NET.roomRef,fs=NET.fsApi;if(role==='host'&&!NET.roomClosing)netBroadcast({t:'roomClosed'});else if(role==='client')netSendHost({t:'leave'});NET.roomClosing=true;if(role==='host'&&roomRef&&fs)fs.deleteDoc(roomRef).catch(e=>console.warn('Não foi possível remover a sala do Firestore:',e));for(const c of NET.conns.values())try{c.close()}catch(_){}if(NET.conn)try{NET.conn.close()}catch(_){}if(NET.peer)try{NET.peer.destroy()}catch(_){}netResetState();if(showStatus)netStatus('Você saiu do servidor.','net-wait')}
 function makeShotPacket(origin,dirs,w){return{t:'shot',weapon:w.id,att:w.sel||{},origin:{x:origin.x,y:origin.y,z:origin.z},dirs:dirs.map(d=>[d.x,d.y,d.z]),seq:++NET.shotSeq}}
 function spawnCosmeticBullet(origin,dir,weaponId){const s=TZ.stats(weaponId,{}),id=weaponId||'ak47',meta=TZ.idx[id]||{},color=parseInt(String(meta.tr||'#ffd080').replace('#',''),16)||0xffd080,m=new T.Mesh(new T.BoxGeometry(.012,.012,.7),new T.MeshBasicMaterial({color,transparent:true,opacity:.88}));m.position.copy(origin);scene.add(m);bul.push({p:origin.clone(),v:dir.clone().normalize().multiplyScalar(s.speed||260),s,own:1,m,pierce:1,tr:0,o0:origin.clone(),dm:1,w:{id},team:null,cosmetic:true})}
 /* ========== INPUT ========== */
@@ -574,10 +646,10 @@ let previewActive=false,previewScene=null,previewCam=null,previewWrap=null,previ
 const screenToggle=$('#screenToggle');
 function placeScreenToggle(where){if(!screenToggle)return;const slot=$('#ldScreenSlot');if(where==='loadout'&&slot){slot.appendChild(screenToggle);screenToggle.classList.add('in-loadout');screenToggle.classList.remove('in-game')}else{document.body.appendChild(screenToggle);screenToggle.classList.remove('in-loadout');screenToggle.classList.toggle('in-game',where==='game')}}
 const show=id=>{if(id!=='m4')leavePreview();['m1','m2','m3','m4','m5'].forEach(k=>$('#'+k).hidden=k!=id);placeScreenToggle(id==='m4'?'loadout':'menu')};
-document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>{if(b.closest('#m5')&&NET.enabled)netLeave(false);show('m1')});
-$('#bSkin').onclick=()=>{show('m2');grid()};$('#bCfg').onclick=()=>show('m3');$('#bOnline').onclick=()=>{show('m5');if(!NET.enabled)netStatus('Crie uma sala ou digite o código compartilhado pelo host.','')};
+document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>{if(b.closest('#m5')){if(NET.enabled)netLeave(false);stopNetDirectory()}show('m1')});
+$('#bSkin').onclick=()=>{show('m2');grid()};$('#bCfg').onclick=()=>show('m3');$('#bOnline').onclick=()=>{show('m5');startNetDirectory().catch(e=>netStatus(e.message,'net-wait'))};
 $('#bLoad').onclick=()=>{if(!inited)init();show('m4');enterPreview();renderLoadout()};
-$('#netHost').addEventListener('click',()=>createOnlineRoom().catch(e=>console.error(e)));$('#netJoin').addEventListener('click',()=>joinOnlineRoom().catch(e=>console.error(e)));$('#netStart').addEventListener('click',()=>startOnlineRoundHost().catch(e=>console.error(e)));$('#netLeave').addEventListener('click',()=>netLeave(true));$('#netCopy').addEventListener('click',async()=>{const code=NET.roomId||$('#netRoomCode').textContent;try{if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(code);else{const t=document.createElement('textarea');t.value=code;document.body.append(t);t.select();document.execCommand('copy');t.remove()}$('#netCopy').textContent='COPIADO!';setTimeout(()=>$('#netCopy').textContent='COPIAR',1400)}catch(e){netStatus('Não foi possível copiar automaticamente. Código: '+code,'net-wait')}});
+$('#netHost').addEventListener('click',()=>createOnlineRoom().catch(e=>{console.error(e);netStatus(e.message,'net-wait')}));$('#netJoin').addEventListener('click',()=>joinOnlineRoom().catch(e=>{console.error(e);netStatus(e.message,'net-wait')}));$('#netRefresh').addEventListener('click',refreshNetDirectory);$('#netStart').addEventListener('click',()=>startOnlineRoundHost().catch(e=>console.error(e)));$('#netLeave').addEventListener('click',()=>netLeave(true));$('#netCopy').addEventListener('click',async()=>{const code=NET.roomId||$('#netRoomCode').textContent;try{if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(code);else{const t=document.createElement('textarea');t.value=code;document.body.append(t);t.select();document.execCommand('copy');t.remove()}$('#netCopy').textContent='COPIADO!';setTimeout(()=>$('#netCopy').textContent='COPIAR',1400)}catch(e){netStatus('Não foi possível copiar automaticamente. Código: '+code,'net-wait')}});
 $('#sens').oninput=e=>cfg.sens=+e.target.value;$('#nb').oninput=e=>{cfg.bots=clampBots(e.target.value);e.target.value=cfg.bots;$('#nbCount').textContent=(cfg.bots/2)+' bots por lado · '+cfg.bots+' no total'};$('#mode').onchange=e=>cfg.mode=e.target.value;
 const SLN={scope:'Mira',muzzle:'Cano / Boca',grip:'Empunhadura',laser:'Laser',stock:'Coronha',extended_mag:'Carregador / Munição'};
 const cleanName=s=>String(s||'').replace(/§./g,'').replace(/_/g,' ').trim();

@@ -1,0 +1,32 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /voxelStrikeRooms/{roomId} {
+      allow read: if true;
+      allow create: if
+        request.resource.data.keys().hasOnly([
+          'roomCode', 'peerId', 'hostName', 'maxPlayers', 'playerCount',
+          'status', 'gameMode', 'createdAt', 'updatedAt', 'lastSeen'
+        ]) &&
+        request.resource.data.roomCode == roomId &&
+        request.resource.data.peerId is string &&
+        request.resource.data.hostName is string &&
+        request.resource.data.maxPlayers in [2, 4] &&
+        request.resource.data.playerCount == 1 &&
+        request.resource.data.status in ['waiting', 'playing'] &&
+        request.resource.data.gameMode in ['slaughter', 'ctf'];
+      allow update: if
+        request.resource.data.keys().hasOnly([
+          'roomCode', 'peerId', 'hostName', 'maxPlayers', 'playerCount',
+          'status', 'gameMode', 'createdAt', 'updatedAt', 'lastSeen'
+        ]) &&
+        request.resource.data.roomCode == roomId &&
+        request.resource.data.peerId is string &&
+        request.resource.data.maxPlayers in [2, 4] &&
+        request.resource.data.playerCount >= 1 &&
+        request.resource.data.playerCount <= request.resource.data.maxPlayers &&
+        request.resource.data.status in ['waiting', 'playing'];
+      allow delete: if true;
+    }
+  }
+}
