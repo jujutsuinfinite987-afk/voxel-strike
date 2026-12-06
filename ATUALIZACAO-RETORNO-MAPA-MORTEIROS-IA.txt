@@ -1,0 +1,35 @@
+VOXEL STRIKE — RETORNO AO MAPA CLÁSSICO + MORTEIROS DE BASE
+
+MAPA
+- Restaurada a versão clássica anterior à expansão rejeitada: 160 x 108 blocos.
+- Recuperados o terreno suave original, a estrada central sinuosa, as cinco travessas, os oito platôs baixos de pedra, as árvores e as coberturas discretas.
+- Removidos os cinco morros artificiais, trilhas em espiral, bunker central, casas, bases superdimensionadas, guaritas e excesso de objetos da expansão anterior.
+- Mantidas as seis zonas de surgimento distribuídas entre os lados A e B.
+
+MORTEIROS
+- Mantido o modelo 3D, a textura e os sons portados do Superb Warfare, com os créditos e a GPL-3.0 preservados em models/.
+- Um morteiro fixo foi colocado próximo à base de surgimento do Lado A e outro próximo à base do Lado B.
+- Os jogadores podem operar o morteiro da própria equipe pelo botão MORTEIRO, ajustando direção e elevação e disparando manualmente.
+- O sistema de morteiro pessoal continua disponível.
+
+IA DOS NPCs
+- A cada 120 segundos de partida (2:00, 4:00...), cada equipe seleciona um NPC vivo para operar seu morteiro de base.
+- O NPC percorre o caminho até a peça, posiciona-se atrás dela, baixa a arma, inclina o corpo e usa as mãos nos controles.
+- O morteiro aponta para a base inimiga e dispara uma salva de três projéteis em arco.
+- A trajetória é calculada para alcançar a base adversária dentro dos limites do mapa clássico.
+- Se a munição acabar, o operador aguarda a recarga e continua a salva. Depois retorna ao combate normal.
+- As equipes A e B possuem agendas independentes; os operadores alternam quando possível.
+
+ARTILHARIA
+- O sistema antigo de bombardeio automático aleatório continua totalmente removido.
+- Explosões de morteiro acontecem por ação do jogador ou pela operação visível dos NPCs a cada dois minutos.
+
+MULTIPLAYER
+- Os morteiros fixos são criados pelo host e enviados aos clientes nos snapshots.
+- Os projéteis e impactos de IA são transmitidos pelo canal PeerJS; o host continua responsável pelo dano.
+
+VALIDAÇÃO
+- O construtor de mapa foi restaurado byte a byte da versão clássica 160 x 108.
+- Sintaxe JavaScript verificada com Node.js.
+- Posições candidatas dos dois morteiros foram verificadas contra as alturas do terreno clássico.
+- É necessário testar uma partida no Android para confirmar encaixe visual, navegação e impacto em execução real.

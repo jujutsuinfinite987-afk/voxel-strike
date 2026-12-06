@@ -1,0 +1,26 @@
+VOXEL STRIKE — PARTÍCULAS OFICIAIS, EXPLOSÕES E SOLO QUEIMADO
+
+RECURSOS VISUAIS DO SUPERB WARFARE
+- Incluídas as sequências originais exp_cloud_0..11, custom_flare_0..11, fire_star_0..7 e generic_0..7, além de flare.png.
+- Incluídas as definições JSON de partículas do pacote original para referência e atribuição.
+- As explosões reutilizam as mesmas texturas oficiais: nuvem de explosão, fumaça animada, halo/clarão e fragmentos de fogo.
+- O efeito tem sete escalas, com variação de tamanho e quantidade de partículas conforme o raio da explosão.
+- O mesmo efeito é acionado pelo sistema central explode(), portanto cobre morteiros, granadas e munição explosiva.
+- A sequência de partículas é carregada antes de liberar o jogo e fica disponível também no cache offline.
+
+ANIMAÇÃO DO MORTEIRO
+- A animação de referência do próprio mod permanece em models/mortar.animation.json.
+- O projétil visual aparece no tubo aos 0,1667 s, é introduzido até 0,875 s e some antes do lançamento.
+- O projétil físico é criado em 1,0 s, sincronizado com a sequência visual.
+- A sequência foi sincronizada entre host e jogadores conectados: início da animação/recarga primeiro, disparo depois.
+
+SOLO QUEIMADO
+- Quando um projétil de morteiro atinge o terreno, aparece uma mancha marrom de fuligem/terra queimada em volta do impacto.
+- A mancha acompanha o relevo do terreno e tem bordas irregulares e translúcidas.
+- Ela permanece por 180 segundos reais (3 minutos medidos por Date.now), não pelo tempo acelerado da partida.
+- Ao final, a mancha desaparece gradualmente e revela novamente a grama verde.
+- O host envia a posição e o horário absoluto de expiração; snapshots mantêm a mesma duração nos outros jogadores.
+
+LICENÇA E CRÉDITOS
+- Os recursos extraídos do mod Superb Warfare são acompanhados pela atribuição e GPL-3.0 em models/GPL-3.0.txt e models/ATRIBUICAO-MORTEIRO.txt.
+- Os recursos extraídos foram obtidos do JAR enviado pelo usuário.

@@ -100,7 +100,7 @@ const clock=new T.Clock(),keys={},bots=[],fx=[],pool=[],bul=[],gren=[],crates=[]
 const mv={x:0,y:0},G=()=>WS[cur],rv=s=>new T.Vector3((Math.random()-.5)*s,Math.random()*s,(Math.random()-.5)*s),V=(x,y,z)=>new T.Vector3(x,y,z);
 const NET={enabled:false,role:'',peer:null,conn:null,conns:new Map(),roster:new Map(),remotePlayers:new Map(),localId:'',hostId:'',peerId:'',roomId:'',roomRef:null,maxPlayers:2,slot:0,team:'A',started:false,mode:'slaughter',name:'Soldado',stateAcc:0,matchAcc:0,shotSeq:0,grenadeSeq:0,nextShotAt:new Map(),pendingRespawn:false,roomClosing:false,fsDb:null,fsApi:null,fsApp:null,fsPromise:null,roomsUnsub:null,roomsPruneTimer:null,roomsData:[],roomHeartbeatTimer:null};
 let grenadeView=null,grenadeViewSkin=null;
-const mortars=[],mortarShells=[],officialBlastFX=[],officialMuzzleFX=[],scorchPatches=[];let mortarModelPromise=null,mortarTexture=null,mortarProjectilePromise=null,mortarProjectileGeometry=null,mortarProjectileMaterial=null,mortarAudio={fire:null,load:null,distant:null},mortarPanelAcc=0,officialBlastAssets=null,officialBlastAssetsPromise=null,scorchTexture=null;
+const mortars=[],mortarShells=[],officialBlastFX=[],officialMuzzleFX=[],scorchPatches=[];let mortarModelPromise=null,mortarTexture=null,mortarAudio={fire:null,load:null,distant:null},mortarPanelAcc=0,officialBlastAssets=null,officialBlastAssetsPromise=null,scorchTexture=null;
 const BOT_MORTAR_AI={nextAt:{A:120,B:120},lastOperator:{A:null,B:null},shotsPerVisit:3,interval:120};
 /* ========== SKINS / PERSONAGEM (original) ========== */
 function paint(o,k=1){const c=document.createElement('canvas');c.width=c.height=64*k;const g=c.getContext('2d');g.scale(k,k);const R=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
@@ -377,39 +377,11 @@ function mortarCubeGeometry(cube,tw,th){
  }
  uv.needsUpdate=true;return geo;
 }
-async function loadMortarProjectileModel(){
- if(mortarProjectileGeometry&&mortarProjectileMaterial)return{geometry:mortarProjectileGeometry,material:mortarProjectileMaterial};
- if(mortarProjectilePromise)return mortarProjectilePromise;
- mortarProjectilePromise=(async()=>{
-  const [response,texture]=await Promise.all([
-   fetch('models/mortar_shell.geo.json'),
-   new Promise((resolve,reject)=>new T.TextureLoader().load('models/mortar_shell.png',resolve,undefined,reject))
-  ]);
-  if(!response.ok)throw new Error('Geometria original do projétil do morteiro indisponível');
-  const raw=await response.json(),model=raw['minecraft:geometry']?.[0],bone=model?.bones?.[0],poly=bone?.poly_mesh;
-  if(!poly||!Array.isArray(poly.polys))throw new Error('poly_mesh do projétil inválido');
-  const pos=[],norm=[],uv=[];
-  for(const face of poly.polys){
-   let corners=face.slice();
-   if(corners.length>3&&corners[0].every((v,i)=>v===corners[corners.length-1][i]))corners.pop();
-   for(let i=1;i<corners.length-1;i++)for(const c of [corners[0],corners[i],corners[i+1]]){
-    const p=poly.positions[c[0]],n=poly.normals[c[1]],t=poly.uvs[c[2]];
-    pos.push(p[0]/16,p[1]/16,p[2]/16);norm.push(n[0],n[1],n[2]);uv.push(t[0],1-t[1]);
-   }
-  }
-  const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(pos,3));geometry.setAttribute('normal',new T.Float32BufferAttribute(norm,3));geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geometry.computeBoundingSphere();
-  texture.magFilter=T.NearestFilter;texture.minFilter=T.NearestFilter;texture.generateMipmaps=false;texture.encoding=T.sRGBEncoding;
-  const material=new T.MeshLambertMaterial({map:texture,transparent:true,alphaTest:.06,side:T.DoubleSide});
-  mortarProjectileGeometry=geometry;mortarProjectileMaterial=material;return{geometry,material};
- })().catch(err=>{mortarProjectilePromise=null;console.warn('Projétil original do morteiro:',err);throw err});
- return mortarProjectilePromise;
-}
 async function loadMortarModel(){
  if(mortarModelPromise)return mortarModelPromise;
  mortarModelPromise=(async()=>{const response=await fetch('models/mortar.geo.json');if(!response.ok)throw new Error('Não foi possível carregar o modelo 3D do morteiro');const raw=await response.json();const model=raw['minecraft:geometry']?.[0];if(!model)throw new Error('Geometria do morteiro inválida');
   mortarTexture=await new Promise((resolve,reject)=>new T.TextureLoader().load('models/mortar.png',resolve,undefined,reject));mortarTexture.magFilter=T.NearestFilter;mortarTexture.minFilter=T.NearestFilter;mortarTexture.generateMipmaps=false;mortarTexture.encoding=T.sRGBEncoding;
   const material=new T.MeshLambertMaterial({map:mortarTexture,transparent:true,alphaTest:.08,side:T.DoubleSide});
-  await loadMortarProjectileModel().catch(()=>null);
   return{model,material};})().catch(err=>{mortarModelPromise=null;console.warn('Modelo do morteiro:',err);throw err});return mortarModelPromise;
 }
 function makeMortarModel(data){const root=new T.Group(),bones=new Map(),tw=data.model.description.texture_width||64,th=data.model.description.texture_height||64;
@@ -418,16 +390,13 @@ function makeMortarModel(data){const root=new T.Group(),bones=new Map(),tw=data.
    if(cube.pivot||cube.rotation){const cg=new T.Group();cg.position.set(cp[0]-pivot[0],cp[1]-pivot[1],cp[2]-pivot[2]);if(cube.rotation)cg.rotation.set(cube.rotation[0]*D2R,cube.rotation[1]*D2R,cube.rotation[2]*D2R,'XYZ');mesh.position.set(origin[0]+size[0]/2-cp[0],origin[1]+size[1]/2-cp[1],origin[2]+size[2]/2-cp[2]);cg.add(mesh);group.add(cg)}else{mesh.position.set(origin[0]+size[0]/2-pivot[0],origin[1]+size[1]/2-pivot[1],origin[2]+size[2]/2-pivot[2]);group.add(mesh)}
   }
  }
- // Mantém exatamente a hierarquia Bedrock do Superb Warfare: shell e paotong
- // continuam como filhos de bone2. Reparentar shell quebra a animação original.
- const shell=bones.get('shell'),barrel=bones.get('paotong');
- if(barrel){
-  const muzzle=new T.Object3D();muzzle.name='mortar_muzzle_anchor';
-  // Ponta superior real do tubo no sistema local de paotong (unidades Bedrock).
-  muzzle.position.set(.91605,4.85379,.685);barrel.add(muzzle);root.userData.muzzleAnchor=muzzle;
- }
+ // No recurso Bedrock, shell e paotong são irmãos. No jogo, o cartucho acompanha a elevação
+ // do tubo: reparentamos preservando a posição local, para a sequência de inserção não flutuar.
+ const shell=bones.get('shell'),barrel=bones.get('paotong'),frame=bones.get('bone2');
+ if(shell&&barrel&&frame&&shell.parent===frame){const local=shell.position.clone().sub(barrel.position);frame.remove(shell);barrel.add(shell);shell.position.copy(local)}
+ if(barrel){const muzzle=new T.Object3D();muzzle.name='mortar_muzzle_anchor';muzzle.position.set(0,4.85379,.685);barrel.add(muzzle);root.userData.muzzleAnchor=muzzle}
  root.scale.setScalar(MORTAR_MODEL_SCALE);root.userData.bones=bones;root.userData.groundOffset=MORTAR_GROUND_OFFSET;
- if(shell){root.userData.shellBase={position:shell.position.clone(),scale:new T.Vector3(0,0,0)};shell.scale.set(0,0,0)}
+ if(shell){shell.scale.setScalar(0);root.userData.shellBase={position:shell.position.clone(),scale:shell.scale.clone()}}
  return root;
 }
 function mortarAudioPlay(kind){const src=kind==='fire'?'models/mortar_fire.ogg':kind==='distant'?'models/mortar_distant.ogg':'models/mortar_load.ogg';try{const a=new Audio(src);a.volume=kind==='fire'?.72:kind==='distant'?.62:.48;a.play().catch(()=>{})}catch(_){} }
@@ -590,64 +559,40 @@ function applyScorchSnapshot(list){
  for(const patch of [...scorchPatches])if(!ids.has(patch.id))removeScorchPatch(patch);
 }
 
-function mortarData(m){return{id:m.id,ownerId:m.ownerId,team:m.team,x:m.x,y:m.y,z:m.z,yaw:m.yaw,elevation:m.elevation,ammo:m.ammo,reloadUntil:m.reloadUntil||0,readyAt:m.readyAt||0,fireElapsed:m.fireElapsed>=0?m.fireElapsed:-1,spawn:!!m.spawn,intelligent:!!m.intelligent}}
+function mortarData(m){return{id:m.id,ownerId:m.ownerId,team:m.team,x:m.x,y:m.y,z:m.z,yaw:m.yaw,elevation:m.elevation,ammo:m.ammo,reloadUntil:m.reloadUntil||0,readyAt:m.readyAt||0,fireElapsed:m.fireElapsed>=0?m.fireElapsed:-1,spawn:!!m.spawn}}
 function ensureMortarVisual(m){if(m.root||m.visualBuilding||!scene)return;m.visualBuilding=true;loadMortarModel().then(data=>{if(!mortars.includes(m))return;const root=makeMortarModel(data),bones=root.userData.bones;scene.add(root);m.root=root;m.bones=bones;syncMortarVisual(m)}).catch(()=>{m.visualFailed=true}).finally(()=>m.visualBuilding=false)}
 function syncMortarVisual(m){
  if(!m)return;if(!m.root){ensureMortarVisual(m);return}
- // O renderer do mod gira o veículo/modelo inteiro no yaw (-entityYaw + 180°).
- // Assim tripé, base, tubo, visor e cartucho giram juntos, sem separar a base.
- m.root.position.set(m.x,m.y,m.z);m.root.rotation.set(0,Math.PI+m.yaw,0);m.root.scale.setScalar(MORTAR_MODEL_SCALE);
+ m.root.position.set(m.x,m.y,m.z);m.root.rotation.set(0,Math.PI,0);m.root.scale.setScalar(MORTAR_MODEL_SCALE);
+ // move_paoguan gira o conjunto superior em azimute; a base dizuo fica fixa no chão.
+ const azimuth=m.bones&&m.bones.get('move_paoguan');if(azimuth)azimuth.rotation.set(0,m.yaw,0);
+ // bone2 é o quadro estrutural que segura o berço e as pernas. Nunca o incline para mirar.
  const frame=m.bones&&m.bones.get('bone2');if(frame&&frame.userData.restRotation)frame.rotation.copy(frame.userData.restRotation);
- // No original, move_paoguan recebe a inclinação da peça inteira; paotong mantém a pose de repouso.
- const tubeMount=m.bones&&m.bones.get('move_paoguan');if(tubeMount)tubeMount.rotation.set(-m.elevation,0,0);
- const angleDeg=-m.elevation*R2D;
- const braceDeg=-2*(angleDeg-(10-angleDeg*.1));
- const brace=m.bones&&m.bones.get('move_jiaojia');if(brace)brace.rotation.set(braceDeg*D2R,0,0);
- const barrel=m.bones&&m.bones.get('paotong');if(barrel&&barrel.userData.restRotation)barrel.rotation.copy(barrel.userData.restRotation);
- const monitor=m.bones&&m.bones.get('move_monitor');if(monitor)monitor.visible=!!m.intelligent;
- // Animação original animation.main.fire: escala 0→1→0.8→1; depois o cartucho
- // desce 20 unidades Bedrock pelo tubo e permanece lá até os 1,5 s.
- const shell=m.bones&&m.bones.get('shell'),base=m.root.userData.shellBase;
- if(shell&&base){const e=m.fireElapsed;if(e<0||e>1.5){shell.scale.set(0,0,0);shell.position.copy(base.position)}else{
-  let scale=0;
-  if(e<.1667)scale=e/.1667;
-  else if(e<.2917)scale=1-(.2*(e-.1667)/(.2917-.1667));
-  else if(e<.375)scale=.8;
-  else scale=1;
-  if(e>=.2917&&e<.375)scale=.8+(.2*(e-.2917)/(.375-.2917));
-  shell.scale.setScalar(Math.max(0,Math.min(1,scale)));shell.position.copy(base.position);
-  if(e>.375)shell.position.y-=20*Math.min(1,(e-.375)/.5);
- }}
+ // Somente paotong (tubo) inclina. Assim o tripé, o berço e os apoios não se desmontam.
+ const barrel=m.bones&&m.bones.get('paotong');if(barrel){const kick=m.fireElapsed>=0&&m.fireElapsed<.22?Math.sin(m.fireElapsed/.22*Math.PI)*-.035:0;barrel.rotation.set(-m.elevation+kick,0,0)}
+ const shell=m.bones&&m.bones.get('shell');if(shell){const e=m.fireElapsed,base=m.root.userData.shellBase;if(e<0){shell.scale.setScalar(0);if(base)shell.position.copy(base.position)}else if(e<.1667){shell.scale.setScalar(0);if(base)shell.position.copy(base.position)}else{const t=Math.max(0,Math.min(1,(e-.375)/.5)),pulse=e<.2917?(e-.1667)/(.2917-.1667):e<.375?1-(e-.2917)/(.375-.2917)*.2:1;shell.scale.setScalar(Math.max(.0,Math.min(1,pulse)));if(base){shell.position.copy(base.position);shell.position.y-=20*t}if(e>.88)shell.scale.setScalar(0)}}
  m.root.updateMatrixWorld(true);
 }
 function createMortar(info){
  let m=mortars.find(x=>x.id===info.id),elapsed=Number(info.fireElapsed);
  if(m){Object.assign(m,info);m.spawn=!!info.spawn;if(Number.isFinite(elapsed)&&elapsed>=0){m.fireElapsed=elapsed;m.fireStartedAt=performance.now()-elapsed*1000}else if(elapsed<0){m.fireElapsed=-1;m.fireStartedAt=null;m.pendingShot=null}syncMortarVisual(m);return m}
- m={id:info.id,ownerId:info.ownerId,team:info.team||'A',x:info.x,y:info.y,z:info.z,yaw:info.yaw||0,elevation:info.elevation??.78,ammo:info.ammo??1,reloadUntil:info.reloadUntil||0,readyAt:info.readyAt||0,fireElapsed:Number.isFinite(elapsed)&&elapsed>=0?elapsed:-1,fireStartedAt:Number.isFinite(elapsed)&&elapsed>=0?performance.now()-elapsed*1000:null,pendingShot:null,spawn:!!info.spawn,root:null,bones:null};
+ m={id:info.id,ownerId:info.ownerId,team:info.team||'A',x:info.x,y:info.y,z:info.z,yaw:info.yaw||0,elevation:info.elevation??.78,ammo:info.ammo??5,reloadUntil:info.reloadUntil||0,readyAt:info.readyAt||0,fireElapsed:Number.isFinite(elapsed)&&elapsed>=0?elapsed:-1,fireStartedAt:Number.isFinite(elapsed)&&elapsed>=0?performance.now()-elapsed*1000:null,pendingShot:null,spawn:!!info.spawn,root:null,bones:null};
  mortars.push(m);ensureMortarVisual(m);return m;
 }
-function clearMortarSystems(){for(const m of mortars)if(m.root){scene.remove(m.root);m.root.traverse(o=>{if(o.geometry)o.geometry.dispose()})}mortars.length=0;for(const s of mortarShells)if(s.mesh){scene.remove(s.mesh);disposeMortarShellMesh(s.mesh)}mortarShells.length=0;Pl.mortarOperatingId=null;$('#mortarPanel').hidden=true;$('#bT').hidden=true;$('#bT').classList.remove('a')}
+function clearMortarSystems(){for(const m of mortars)if(m.root){scene.remove(m.root);m.root.traverse(o=>{if(o.geometry)o.geometry.dispose()})}mortars.length=0;for(const s of mortarShells)if(s.mesh){scene.remove(s.mesh);s.mesh.geometry.dispose();s.mesh.material.dispose()}mortarShells.length=0;Pl.mortarOperatingId=null;$('#mortarPanel').hidden=true;$('#bT').hidden=true;$('#bT').classList.remove('a')}
 function mortarById(id){return mortars.find(m=>m.id===id)||null}
 // O morteiro só pode apontar para dentro do campo, num arco centrado na base adversária.
-const MORTAR_AZIMUTH_LIMIT=.92, MORTAR_MIN_ELEVATION=20*D2R, MORTAR_MAX_ELEVATION=89*D2R, MORTAR_SPEED=51;
+const MORTAR_AZIMUTH_LIMIT=.92, MORTAR_MIN_ELEVATION=.42, MORTAR_MAX_ELEVATION=1.12, MORTAR_SPEED=51;
 function mortarFacingYaw(m){const target=basePoint(m.team==='A'?'B':'A'),dx=target[0]-m.x,dz=target[1]-m.z;return Math.atan2(-dx,-dz)}
 function mortarAngleDelta(a,b){return Math.atan2(Math.sin(a-b),Math.cos(a-b))}
 // Ponto de saída calculado a partir do pivô e da ponta real do tubo paotong no geo.json.
 // Isso mantém o projétil alinhado com o cano, mesmo quando a elevação ou o azimute mudam.
 function mortarMuzzleTransform(m,yaw=m.yaw,elevation=m.elevation){
- // No disparo real usa o marcador preso ao osso paotong: assim o projétil nasce
- // exatamente na boca renderizada do cano, sem depender de uma posição aproximada.
- if(m.root&&m.root.userData.muzzleAnchor&&Math.abs(mortarAngleDelta(yaw,m.yaw))<1e-5&&Math.abs(elevation-m.elevation)<1e-5){
-  m.root.updateMatrixWorld(true);const anchor=m.root.userData.muzzleAnchor;
-  const position=anchor.getWorldPosition(new T.Vector3());
-  const direction=new T.Vector3(0,1,0).applyQuaternion(anchor.getWorldQuaternion(new T.Quaternion())).normalize();
-  return{position,direction};
- }
- // Preview de trajetória: transforma o pivô do cano seguindo a hierarquia Bedrock original.
  const X=V(1,0,0),Y=V(0,1,0);
- const local=V(.91605,4.85379,.685).add(V(-.91605,18.42302,-1.85197));
- local.applyAxisAngle(X,Math.PI/2).applyAxisAngle(X,-elevation).add(V(0,3.2,0)).applyAxisAngle(Y,Math.PI+yaw);
- const direction=V(0,1,0).applyAxisAngle(X,Math.PI/2).applyAxisAngle(X,-elevation).applyAxisAngle(Y,Math.PI+yaw).normalize();
+ const local=V(0,4.85379,.685).applyAxisAngle(X,-elevation).add(V(-.91605,18.42302,-1.85197));
+ // A rotação move_paoguan acontece ao redor de seu pivô em [0, 3.2, 0].
+ local.applyAxisAngle(X,Math.PI/2).applyAxisAngle(Y,yaw).add(V(0,3.2,0)).applyAxisAngle(Y,Math.PI);
+ const direction=V(0,1,0).applyAxisAngle(X,-elevation).applyAxisAngle(X,Math.PI/2).applyAxisAngle(Y,yaw).applyAxisAngle(Y,Math.PI).normalize();
  const position=local.multiplyScalar(MORTAR_MODEL_SCALE).add(V(m.x,m.y,m.z));
  return{position,direction};
 }
@@ -689,13 +634,13 @@ function setupSpawnMortars(){
  for(const team of ['A','B']){
   const chosen=findSpawnMortarSpot(team);if(!chosen){console.warn('Não foi encontrado um piso plano para o morteiro do lado '+team);continue}
   const yaw=mortarFacingYaw({x:chosen.x,z:chosen.z,team});
-  createMortar({id:'spawn-mortar-'+team,ownerId:'spawn-mortar-'+team,team,x:chosen.x,y:chosen.y,z:chosen.z,yaw,elevation:.785,ammo:1,reloadUntil:0,readyAt:0,spawn:true,intelligent:false});
+  createMortar({id:'spawn-mortar-'+team,ownerId:'spawn-mortar-'+team,team,x:chosen.x,y:chosen.y,z:chosen.z,yaw,elevation:.785,ammo:5,reloadUntil:0,readyAt:0,spawn:true});
  }
 }
 function mortarOwnerExists(ownerId){return mortars.some(m=>m.ownerId===ownerId)}
 function mortarPlacementPoint(x,z,yaw){const px=Math.floor(x-Math.sin(yaw)*2.75)+.5,pz=Math.floor(z-Math.cos(yaw)*2.75)+.5;return{x:px,z:pz,y:hgt(px,pz)+MORTAR_GROUND_OFFSET}}
 function validMortarPlacement(x,z,y){const i=Math.floor(x),j=Math.floor(z);if(!inWorld(i,j)||i<3||j<3||i>MW-4||j>MH-4)return false;const heights=[];for(const [dx,dz]of [[0,0],[-.38,0],[.38,0],[0,-.38],[0,.38],[-.27,-.27],[.27,-.27],[-.27,.27],[.27,.27]])heights.push(hgt(x+dx,z+dz));if(Math.max(...heights)-Math.min(...heights)>.05)return false;if(cellC(x,z)==='t'||cellC(x,z)==='d'||cellC(x,z)==='#')return false;for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)for(let k=Math.floor(y);k<=Math.floor(y)+2;k++)if(staticProps.has(key3(i+dx,j+dz,k)))return false;return true}
-function deployMortarFor(ownerId,team,x,z,yaw,broadcast=true){if(mortarOwnerExists(ownerId))return null;const p=mortarPlacementPoint(x,z,yaw);if(!validMortarPlacement(p.x,p.z,p.y))return null;const id='M-'+String(ownerId).replace(/[^a-zA-Z0-9_-]/g,'').slice(0,18)+'-'+Date.now().toString(36);const facing=mortarFacingYaw({x:p.x,z:p.z,team});const m=createMortar({id,ownerId,team,x:p.x,y:p.y,z:p.z,yaw:facing,elevation:.785,ammo:1});if(ownerId===NET.localId||ownerId==='local'){Pl.mortarKit=0;Pl.mortarOperatingId=id}if(broadcast&&NET.started&&NET.role==='host')netBroadcast({t:'mortarPlaced',m:mortarData(m)});return m}
+function deployMortarFor(ownerId,team,x,z,yaw,broadcast=true){if(mortarOwnerExists(ownerId))return null;const p=mortarPlacementPoint(x,z,yaw);if(!validMortarPlacement(p.x,p.z,p.y))return null;const id='M-'+String(ownerId).replace(/[^a-zA-Z0-9_-]/g,'').slice(0,18)+'-'+Date.now().toString(36);const facing=mortarFacingYaw({x:p.x,z:p.z,team});const m=createMortar({id,ownerId,team,x:p.x,y:p.y,z:p.z,yaw:facing,elevation:.785,ammo:5});if(ownerId===NET.localId||ownerId==='local'){Pl.mortarKit=0;Pl.mortarOperatingId=id}if(broadcast&&NET.started&&NET.role==='host')netBroadcast({t:'mortarPlaced',m:mortarData(m)});return m}
 function nearestFriendlyMortar(maxDistance=3.8){let best=null,dist=maxDistance;for(const m of mortars){if(m.team!==Pl.team)continue;const d=Math.hypot(m.x-Pl.x,m.z-Pl.z);if(d<dist){dist=d;best=m}}return best}
 function updateMortarProximity(){const btn=$('#bT');if(!btn)return;const operating=!!Pl.mortarOperatingId,near=!Pl.dead&&!operating?nearestFriendlyMortar(3.8):null;btn.hidden=!operating&&!near;btn.textContent=operating?'SAIR':'MORTEIRO';btn.title=operating?'Sair do morteiro':'Aproxime-se para operar o morteiro';btn.classList.toggle('a',operating||!!near)}
 function toggleMortar(){
@@ -706,22 +651,16 @@ function toggleMortar(){
  stopWeaponForMortar();Pl.mortarOperatingId=near.id;$('#mortarPanel').hidden=false;updateMortarPanel();updateMortarProximity();feed('Morteiro operado · mantenha-se próximo da peça.');
 }
 function rotateMortar(yawDelta,elevDelta){const m=mortarById(Pl.mortarOperatingId);if(!m)return;const desired=m.yaw+yawDelta,el=Math.max(MORTAR_MIN_ELEVATION,Math.min(MORTAR_MAX_ELEVATION,m.elevation+elevDelta)),aim=constrainMortarAim(m,desired,el);m.yaw=aim.yaw;m.elevation=aim.elevation;syncMortarVisual(m);if(NET.started){if(NET.role==='host')netBroadcast({t:'mortarAim',id:m.id,yaw:m.yaw,elevation:m.elevation});else netSendHost({t:'mortarAimRequest',id:m.id,yaw:m.yaw,elevation:m.elevation})}updateMortarPanel();if(aim.blocked)feed('Mira limitada: essa trajetória sairia do campo.');}
-function mortarRoundMesh(){
- let geometry,material,axis;
- if(mortarProjectileGeometry&&mortarProjectileMaterial){geometry=mortarProjectileGeometry.clone();material=mortarProjectileMaterial;axis=V(0,0,1)}
- else{geometry=new T.CylinderGeometry(.052,.062,.34,8,1);material=new T.MeshLambertMaterial({color:0x404b36});axis=V(0,1,0)}
- const mesh=new T.Mesh(geometry,material);mesh.userData.forwardAxis=axis;mesh.userData.sharedMaterial=material===mortarProjectileMaterial;return mesh;
-}
-function disposeMortarShellMesh(mesh){if(!mesh)return;if(mesh.geometry)mesh.geometry.dispose();if(mesh.material&&!mesh.userData.sharedMaterial)mesh.material.dispose()}
-function spawnMortarShell(p,v,team,cosmetic=false){const mesh=mortarRoundMesh();mesh.position.copy(p);mesh.quaternion.setFromUnitVectors(mesh.userData.forwardAxis||V(0,1,0),v.clone().normalize());scene.add(mesh);mortarShells.push({mesh,p:p.clone(),v:v.clone(),team,cosmetic,life:5});return mesh}
+function mortarRoundMesh(){const mat=new T.MeshLambertMaterial({color:0x404b36}),mesh=new T.Mesh(new T.CylinderGeometry(.052,.062,.24,8,1),mat);mesh.rotation.x=Math.PI/2;return mesh}
+function spawnMortarShell(p,v,team,cosmetic=false){const mesh=mortarRoundMesh();mesh.position.copy(p);scene.add(mesh);mortarShells.push({mesh,p:p.clone(),v:v.clone(),team,cosmetic,life:5});return mesh}
 function startMortarShot(m,ownerId,broadcast=true,speed=MORTAR_SPEED){
  if(!m||m.ammo<=0||m.pendingShot||Date.now()<(m.readyAt||0)||m.reloadUntil>Date.now())return false;
  const aim=constrainMortarAim(m,m.yaw,m.elevation,speed);if(aim.blocked||!mortarTrajectoryInside(m,aim.yaw,aim.elevation,speed))return false;
- m.yaw=aim.yaw;m.elevation=aim.elevation;syncMortarVisual(m);
+ m.yaw=aim.yaw;m.elevation=aim.elevation;
  const muzzle=mortarMuzzleTransform(m,m.yaw,m.elevation),dir=muzzle.direction;
  const p=muzzle.position.clone().addScaledVector(dir,.16),v=dir.clone().multiplyScalar(speed);
- m.ammo--;m.readyAt=Date.now()+2200;m.fireElapsed=0;m.fireStartedAt=performance.now();
- m.pendingShot={p,v,team:m.team,ownerId,launchAt:m.fireStartedAt+1250,cosmetic:false};
+ m.ammo--;m.readyAt=Date.now()+1900;m.fireElapsed=0;m.fireStartedAt=performance.now();
+ m.pendingShot={p,v,team:m.team,ownerId,launchAt:m.fireStartedAt+1000,cosmetic:false};
  // Sequência original do mod: som de carga, munição entra no tubo e só então ocorre o disparo.
  mortarAudioPlay('load');syncMortarVisual(m);
  if(broadcast&&NET.started&&NET.role==='host')netBroadcast({t:'mortarFireStart',id:m.id,ammo:m.ammo});
@@ -803,18 +742,18 @@ function updateMortarSystems(dt){
  updateBotMortarAI();
  const now=performance.now(),wallNow=Date.now();
  for(const m of mortars){
-  if(m.fireStartedAt!=null){m.fireElapsed=Math.max(0,(now-m.fireStartedAt)/1000);if(m.pendingShot&&m.fireElapsed>=1.25)completeMortarShot(m);if(m.fireElapsed>1.5){m.fireElapsed=-1;m.fireStartedAt=null}}
-  if(m.reloadUntil&&wallNow>=m.reloadUntil){m.ammo=1;m.reloadUntil=0}
+  if(m.fireStartedAt!=null){m.fireElapsed=Math.max(0,(now-m.fireStartedAt)/1000);if(m.pendingShot&&m.fireElapsed>=1.0)completeMortarShot(m);if(m.fireElapsed>1.5){m.fireElapsed=-1;m.fireStartedAt=null}}
+  if(m.reloadUntil&&wallNow>=m.reloadUntil){m.ammo=5;m.reloadUntil=0}
   syncMortarVisual(m);
  }
  for(let i=mortarShells.length-1;i>=0;i--){
-  const sh=mortarShells[i];sh.life-=dt;sh.v.y-=18*dt;sh.p.addScaledVector(sh.v,dt);sh.mesh.position.copy(sh.p);sh.mesh.quaternion.setFromUnitVectors(sh.mesh.userData.forwardAxis||V(0,1,0),sh.v.clone().normalize());
+  const sh=mortarShells[i];sh.life-=dt;sh.v.y-=18*dt;sh.p.addScaledVector(sh.v,dt);sh.mesh.position.copy(sh.p);sh.mesh.quaternion.setFromUnitVectors(V(0,1,0),sh.v.clone().normalize());
   const ix=Math.floor(sh.p.x),iz=Math.floor(sh.p.z),ik=Math.floor(sh.p.y),outside=!inWorld(ix,iz),ground=outside?BASE_Y:hgt(sh.p.x,sh.p.z),hitTerrain=sh.p.y<=ground+.08,hitProp=!outside&&ik>=HEIGHTS[iz][ix]&&staticProps.has(key3(ix,iz,ik));
-  if(outside){scene.remove(sh.mesh);disposeMortarShellMesh(sh.mesh);mortarShells.splice(i,1);continue}
+  if(outside){scene.remove(sh.mesh);sh.mesh.geometry.dispose();sh.mesh.material.dispose();mortarShells.splice(i,1);continue}
   if(hitTerrain||hitProp||sh.life<=0){
-   const p=V(sh.p.x,Math.max(0,sh.p.y),sh.p.z);scene.remove(sh.mesh);disposeMortarShellMesh(sh.mesh);mortarShells.splice(i,1);
+   const p=V(sh.p.x,Math.max(0,sh.p.y),sh.p.z);scene.remove(sh.mesh);sh.mesh.geometry.dispose();sh.mesh.material.dispose();mortarShells.splice(i,1);
    if(!sh.cosmetic){
-    mortarAudioPlay('distant');explode(p,8,100,sh.team);
+    mortarAudioPlay('distant');explode(p,8.5,138,sh.team);
     const patchId='scorch-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),expiresAt=Date.now()+180000;
     createScorchPatch(p,patchId,expiresAt);
     if(NET.started&&NET.role==='host')netBroadcast({t:'mortarImpact',id:patchId,p:{x:p.x,y:p.y,z:p.z},expiresAt,team:sh.team});
@@ -823,7 +762,7 @@ function updateMortarSystems(dt){
  }
  updateScorchPatches();mortarPanelAcc-=dt;if(mortarPanelAcc<=0){mortarPanelAcc=.16;updateMortarPanel()}
 }
-function updateMortarPanel(){const panel=$('#mortarPanel');if(!panel)return;updateMortarProximity();const m=mortarById(Pl.mortarOperatingId);if(!m){panel.hidden=true;return}panel.hidden=false;const deg=Math.round(m.elevation*180/Math.PI),range=Math.round(MORTAR_SPEED*MORTAR_SPEED*Math.sin(2*m.elevation)/18),reload=m.reloadUntil>Date.now(),blocked=!mortarTrajectoryInside(m,m.yaw,m.elevation,MORTAR_SPEED);$('#mortarInfo').textContent=`MUNIÇÃO ${m.ammo}/1  ·  ELEVAÇÃO ${deg}°  ·  ALCANCE ~${range}m · ARCO INTERNO`+(blocked?' · TRAJETÓRIA BLOQUEADA':'')+(reload?'  ·  RECARREGANDO':'');$('#mortarFire').disabled=reload||blocked||Date.now()<(m.readyAt||0)||m.ammo<=0;$('#mortarReload').disabled=reload||m.ammo>0}
+function updateMortarPanel(){const panel=$('#mortarPanel');if(!panel)return;updateMortarProximity();const m=mortarById(Pl.mortarOperatingId);if(!m){panel.hidden=true;return}panel.hidden=false;const deg=Math.round(m.elevation*180/Math.PI),range=Math.round(MORTAR_SPEED*MORTAR_SPEED*Math.sin(2*m.elevation)/18),reload=m.reloadUntil>Date.now(),blocked=!mortarTrajectoryInside(m,m.yaw,m.elevation,MORTAR_SPEED);$('#mortarInfo').textContent=`MUNIÇÃO ${m.ammo}/5  ·  ELEVAÇÃO ${deg}°  ·  ALCANCE ~${range}m · ARCO INTERNO`+(blocked?' · TRAJETÓRIA BLOQUEADA':'')+(reload?'  ·  RECARREGANDO':'');$('#mortarFire').disabled=reload||blocked||Date.now()<(m.readyAt||0)||m.ammo<=0;$('#mortarReload').disabled=reload||m.ammo>0}
 
 function updGren(dt){for(let i=gren.length-1;i>=0;i--){const g=gren[i];g.t-=dt;g.v.y-=14*dt;const n=g.p.clone().addScaledVector(g.v,dt);
  if(hgt(n.x,n.z)>n.y-.05){if(hgt(n.x,g.p.z)>n.y-.05)g.v.x*=-.45;if(hgt(g.p.x,n.z)>n.y-.05)g.v.z*=-.45;if(hgt(g.p.x,g.p.z)<=g.p.y-.05&&n.y<=hgt(n.x,n.z)){n.y=hgt(n.x,n.z)+.05;g.v.y*=-.35;g.v.x*=.7;g.v.z*=.7}else n.copy(g.p)}
