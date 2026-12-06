@@ -266,7 +266,7 @@ function buildWorld(){
  window.fl=new T.Mesh(new T.PlaneGeometry(.35,.35),new T.MeshBasicMaterial({color:0xffcc44,transparent:true,blending:T.AdditiveBlending,side:T.DoubleSide,depthWrite:false}));fl.visible=false;scene.add(fl);
  window.fl2=new T.PointLight(0xffaa44,2,9);scene.add(fl2);fl2.visible=false;window.lt=new T.PointLight(0xffffff,0,60);scene.add(lt);
 }
-function init(){ren=new T.WebGLRenderer({antialias:false});ren.setPixelRatio(Math.min(devicePixelRatio,1.5));ren.domElement.style.position='fixed';ren.domElement.style.inset='0';ren.domElement.style.zIndex='0';ren.domElement.style.pointerEvents='none';document.body.prepend(ren.domElement);scene=new T.Scene();cam=new T.PerspectiveCamera(75,1,.03,220);cam.rotation.order='YXZ';scene.add(cam);
+function init(){ren=new T.WebGLRenderer({antialias:false});ren.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.prepend(ren.domElement);scene=new T.Scene();cam=new T.PerspectiveCamera(75,1,.03,220);cam.rotation.order='YXZ';scene.add(cam);
  holder=new T.Group();cam.add(holder);buildWorld();createFlags();loadOfficialExplosionAssets().catch(()=>{});onresize();addEventListener('resize',onresize);loop();inited=true}
 function onresize(){if(previewActive){resizePreview();return}ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
 function spawnPos(avoid,sideB){const team=sideB?'B':'A',sectors=SPAWN_POOLS[team].filter(a=>a.length),fallback=TR.filter(c=>sideB?c[0]>MW*.5:c[0]<=MW*.5),pool=sectors.length?sectors[Math.random()*sectors.length|0]:(fallback.length?fallback:TR),blockers=avoid.concat(mortars.map(m=>({x:m.x,z:m.z})));let best=null,bd=-1;for(let i=0;i<Math.min(32,pool.length*2);i++){const c=pool[Math.random()*pool.length|0],d=Math.min(150,...blockers.map(a=>Math.hypot(a.x-c[0],a.z-c[1])));if(d>bd){bd=d;best=c}}return best||[(sideB?MW*.75:MW*.25),roadCenter(sideB?MW*.75:MW*.25)]}
@@ -426,9 +426,6 @@ function makeMortarModel(data){const root=new T.Group(),bones=new Map(),tw=data.
   // Ponta superior real do tubo no sistema local de paotong (unidades Bedrock).
   muzzle.position.set(.91605,4.85379,.685);barrel.add(muzzle);root.userData.muzzleAnchor=muzzle;
  }
- const requiredBones=['mortar','move_paoguan','bone2','shell','paotong','move_monitor','move_jiaojia','bone','dizuo'];
- const missingBones=requiredBones.filter(name=>!bones.has(name));
- if(missingBones.length)throw new Error('Modelo de morteiro incompleto; ossos ausentes: '+missingBones.join(', '));
  root.scale.setScalar(MORTAR_MODEL_SCALE);root.userData.bones=bones;root.userData.groundOffset=MORTAR_GROUND_OFFSET;
  if(shell){root.userData.shellBase={position:shell.position.clone(),scale:new T.Vector3(0,0,0)};shell.scale.set(0,0,0)}
  return root;
@@ -597,22 +594,20 @@ function mortarData(m){return{id:m.id,ownerId:m.ownerId,team:m.team,x:m.x,y:m.y,
 function ensureMortarVisual(m){if(m.root||m.visualBuilding||!scene)return;m.visualBuilding=true;loadMortarModel().then(data=>{if(!mortars.includes(m))return;const root=makeMortarModel(data),bones=root.userData.bones;scene.add(root);m.root=root;m.bones=bones;syncMortarVisual(m)}).catch(()=>{m.visualFailed=true}).finally(()=>m.visualBuilding=false)}
 function syncMortarVisual(m){
  if(!m)return;if(!m.root){ensureMortarVisual(m);return}
- if(!m.bones)return;
- const elevation=Number.isFinite(Number(m.elevation))?Number(m.elevation):45*D2R;
  // O renderer do mod gira o veículo/modelo inteiro no yaw (-entityYaw + 180°).
  // Assim tripé, base, tubo, visor e cartucho giram juntos, sem separar a base.
  m.root.position.set(m.x,m.y,m.z);m.root.rotation.set(0,Math.PI+m.yaw,0);m.root.scale.setScalar(MORTAR_MODEL_SCALE);
  const frame=m.bones&&m.bones.get('bone2');if(frame&&frame.userData.restRotation)frame.rotation.copy(frame.userData.restRotation);
  // No original, move_paoguan recebe a inclinação da peça inteira; paotong mantém a pose de repouso.
- const tubeMount=m.bones.get('move_paoguan');if(tubeMount)tubeMount.rotation.set(-elevation,0,0);
- const angleDeg=-elevation/D2R; // graus: usa a constante rad->graus já definida no motor
+ const tubeMount=m.bones&&m.bones.get('move_paoguan');if(tubeMount)tubeMount.rotation.set(-m.elevation,0,0);
+ const angleDeg=-m.elevation*R2D;
  const braceDeg=-2*(angleDeg-(10-angleDeg*.1));
- const brace=m.bones.get('move_jiaojia');if(brace)brace.rotation.set(braceDeg*D2R,0,0);
+ const brace=m.bones&&m.bones.get('move_jiaojia');if(brace)brace.rotation.set(braceDeg*D2R,0,0);
  const barrel=m.bones&&m.bones.get('paotong');if(barrel&&barrel.userData.restRotation)barrel.rotation.copy(barrel.userData.restRotation);
  const monitor=m.bones&&m.bones.get('move_monitor');if(monitor)monitor.visible=!!m.intelligent;
  // Animação original animation.main.fire: escala 0→1→0.8→1; depois o cartucho
  // desce 20 unidades Bedrock pelo tubo e permanece lá até os 1,5 s.
- const shell=m.bones.get('shell'),base=m.root.userData.shellBase;
+ const shell=m.bones&&m.bones.get('shell'),base=m.root.userData.shellBase;
  if(shell&&base){const e=m.fireElapsed;if(e<0||e>1.5){shell.scale.set(0,0,0);shell.position.copy(base.position)}else{
   let scale=0;
   if(e<.1667)scale=e/.1667;
@@ -803,14 +798,6 @@ function updateBotMortarMission(b,dt){
   botSetArmToward(b.g.p.ra,V(-.12,1.02,.52));botSetArmToward(b.g.p.la,V(.12,1.02,.52));
  }else if(b.weaponMount){botPoseWeaponArms(b)}
  grav(b,dt);return true;
-}
-let mortarRuntimeErrorAt=0;
-function updateMortarSystemsSafe(dt){
- try{updateMortarSystems(dt)}catch(err){
-  console.error('Falha isolada no subsistema do morteiro:',err);
-  const now=Date.now();
-  if(now-mortarRuntimeErrorAt>4000){mortarRuntimeErrorAt=now;feed('Falha no morteiro: '+(err&&err.message||err));}
- }
 }
 function updateMortarSystems(dt){
  updateBotMortarAI();
@@ -1061,20 +1048,8 @@ function clearRoundEffects(){for(const b of bul){scene.remove(b.m);b.m.geometry.
 function respawnPlayer(){if(!Pl.dead||MATCH.ended)return;if(NET.started&&NET.role==='client'){if(NET.pendingRespawn)return;NET.pendingRespawn=true;$('#bDeathRespawn').disabled=true;$('#bDeathRespawn').textContent='SOLICITANDO...';netSendHost({t:'respawnRequest'});return}
  resetHeldInputs();menu.hidden=true;ui.hidden=false;run=true;const avoid=[...bots.filter(b=>!b.dead),...([...NET.remotePlayers.values()].filter(r=>!r.dead))],p=spawnPos(avoid,Pl.team==='B');Object.assign(Pl,{x:p[0],z:p[1],y:hgt(p[0],p[1]),vy:0,hp:100,ar:50,gr:2,st:100,dead:false,rt:0,on:true,carriedFlag:null,yaw:0,pitch:0,rec:0,shake:0,eye:1.62,eyeCrouch:false,leanV:0,leanSh:0,act:null,fcd:0,dryT:0,burst:0});
  WS.forEach(w=>{if(w){w.a=w.st.mag;w.r=w.st.mag*4;w.mode=0;w.zi=0;w.sp=0}});resetWeaponPose();setW(0,1,true);if(cam){cam.position.set(Pl.x,Pl.y+Pl.eye,Pl.z);cam.rotation.set(0,0,0);cam.fov=75;cam.updateProjectionMatrix()}camBob=0;punch=bloom=sup=0;$('#deathScreen').hidden=true;$('#deathActions').hidden=true;$('#bDeathRespawn').disabled=false;$('#bDeathRespawn').textContent='VOLTAR AO COMBATE';if(NET.started&&NET.role==='host')netBroadcast({t:'respawn',id:NET.localId,state:{x:Pl.x,y:Pl.y,z:Pl.z}});feed('Você voltou ao combate · Lado '+Pl.team);}
-function resetMatch(silentWeapons=false){matchEpoch++;MATCH.score.A=MATCH.score.B=0;MATCH.caps.A=MATCH.caps.B=0;MATCH.time=300;MATCH.ended=false;BOT_MORTAR_AI.nextAt.A=120;BOT_MORTAR_AI.nextAt.B=120;BOT_MORTAR_AI.lastOperator={A:null,B:null};Pl.team=NET.enabled?NET.team:'A';clearMortarSystems();if(!NET.started||NET.role==='host')setupSpawnMortars();Pl.mortarKit=1;Pl.mortarOperatingId=null;Pl.k=Pl.d=0;Pl.hp=100;Pl.ar=50;Pl.gr=2;Pl.st=100;Pl.dead=false;Pl.rt=0;Pl.vy=0;Pl.on=true;Pl.carriedFlag=null;Pl.yaw=0;Pl.pitch=0;Pl.rec=0;Pl.shake=0;Pl.eye=1.62;Pl.eyeCrouch=false;Pl.leanV=Pl.leanSh=0;Pl.act=null;Pl.fcd=0;Pl.dryT=0;resetHeldInputs();clearRoundEffects();punch=bloom=sup=camBob=0;const p=spawnPos([...bots,...NET.remotePlayers.values()].filter(a=>!a.dead),Pl.team==='B');Pl.x=p[0];Pl.z=p[1];Pl.y=hgt(Pl.x,Pl.z);WS.forEach(w=>{if(w){w.a=w.st.mag;w.r=w.st.mag*4;w.mode=0;w.zi=0}});if(!NET.started)bots.forEach(respawnBot);resetFlags();resetWeaponPose();setW(0,1,silentWeapons);if(cam){cam.fov=75;cam.updateProjectionMatrix();placeCameraAtPlayer()}$('#deathScreen').hidden=true;$('#deathActions').hidden=true;$('#roundEnd').hidden=true;feed(cfg.mode==='ctf'?'Lado '+Pl.team+': capture a bandeira inimiga e retorne à sua base.':'Você está no Lado '+Pl.team+'. Elimine o time adversário.')}
-function placeCameraAtPlayer(){if(!cam)return;cam.position.set(Pl.x,Pl.y+Pl.eye,Pl.z);cam.rotation.set(Pl.pitch||0,Pl.yaw||0,0);cam.updateMatrixWorld(true)}
-async function beginMatch(){
- // Nunca deixe a câmera/renderer presos no canvas da pré-visualização do loadout.
- if(previewActive)leavePreview();
- cfg.bots=clampBots(cfg.bots);
- if(bots.length!==cfg.bots)await makeBots();
- const silentWeapons=silentNextStart;silentNextStart=false;
- resetHeldInputs();resetMatch(silentWeapons);
- if(!G())throw new Error('A arma principal não foi carregada. Abra o LOADOUT e tente novamente.');
- menu.hidden=true;ui.hidden=false;placeScreenToggle('game');syncScreenBtn();
- placeCameraAtPlayer();
- run=true;clock.getDelta();
-}
+function resetMatch(silentWeapons=false){matchEpoch++;MATCH.score.A=MATCH.score.B=0;MATCH.caps.A=MATCH.caps.B=0;MATCH.time=300;MATCH.ended=false;BOT_MORTAR_AI.nextAt.A=120;BOT_MORTAR_AI.nextAt.B=120;BOT_MORTAR_AI.lastOperator={A:null,B:null};Pl.team=NET.enabled?NET.team:'A';clearMortarSystems();if(!NET.started||NET.role==='host')setupSpawnMortars();Pl.mortarKit=1;Pl.mortarOperatingId=null;Pl.k=Pl.d=0;Pl.hp=100;Pl.ar=50;Pl.gr=2;Pl.st=100;Pl.dead=false;Pl.rt=0;Pl.vy=0;Pl.on=true;Pl.carriedFlag=null;Pl.yaw=0;Pl.pitch=0;Pl.rec=0;Pl.shake=0;Pl.eye=1.62;Pl.eyeCrouch=false;Pl.leanV=Pl.leanSh=0;Pl.act=null;Pl.fcd=0;Pl.dryT=0;resetHeldInputs();clearRoundEffects();punch=bloom=sup=camBob=0;const p=spawnPos([...bots,...NET.remotePlayers.values()].filter(a=>!a.dead),Pl.team==='B');Pl.x=p[0];Pl.z=p[1];Pl.y=hgt(Pl.x,Pl.z);WS.forEach(w=>{if(w){w.a=w.st.mag;w.r=w.st.mag*4;w.mode=0;w.zi=0}});if(!NET.started)bots.forEach(respawnBot);resetFlags();resetWeaponPose();setW(0,1,silentWeapons);if(cam){cam.fov=75;cam.updateProjectionMatrix()}$('#deathScreen').hidden=true;$('#deathActions').hidden=true;$('#roundEnd').hidden=true;feed(cfg.mode==='ctf'?'Lado '+Pl.team+': capture a bandeira inimiga e retorne à sua base.':'Você está no Lado '+Pl.team+'. Elimine o time adversário.')}
+async function beginMatch(){cfg.bots=clampBots(cfg.bots);if(bots.length!==cfg.bots)await makeBots();const silentWeapons=silentNextStart;silentNextStart=false;resetMatch(silentWeapons);menu.hidden=true;ui.hidden=false;placeScreenToggle('game');syncScreenBtn();run=true;clock.getDelta();}
 function updateWeather(dt){if(!weatherLines||!weatherOffsets||!weatherY)return;const a=weatherLines.geometry.attributes.position.array;for(let i=0;i<weatherY.length;i++){weatherY[i]-=dt*8.5;if(weatherY[i]<.8)weatherY[i]=9+Math.random()*7;const k=i*6,x=Pl.x+weatherOffsets[i*2],z=Pl.z+weatherOffsets[i*2+1],y=Pl.y+weatherY[i];a[k]=x;a[k+1]=y;a[k+2]=z;a[k+3]=x+.035;a[k+4]=y+.16;a[k+5]=z+.035}weatherLines.geometry.attributes.position.needsUpdate=true}
 function update(dt){Pl.fcd-=dt;Pl.dryT=(Pl.dryT||0)-dt;bt+=dt;const w=G();if(!Pl.mortarOperatingId&&firing&&w&&w.st.modes[w.mode%w.st.modes.length]==='auto')fire();if(!Pl.mortarOperatingId&&firing&&w&&w.st.modes[w.mode%w.st.modes.length]==='burst'&&Pl.burst>0)fire();if(Pl.act&&Pl.act.n==='rm'&&firing)Pl.act.stop=1;
  Pl.eyeCrouch=crouch&&!sprint;const te=Pl.eyeCrouch?1.27:1.62;Pl.eye+=(te-Pl.eye)*Math.min(1,dt*10);
@@ -1084,22 +1059,9 @@ function update(dt){Pl.fcd-=dt;Pl.dryT=(Pl.dryT||0)-dt;bt+=dt;const w=G();if(!Pl
   walkT+=dt*(sprint?12:8)*mvAmt;const bobTarget=mvAmt*(sprint?.058:.026);camBob+=(bobTarget-camBob)*Math.min(1,dt*8);const r=Math.min(Pl.rec,dt*3);Pl.pitch-=r;Pl.rec-=r;Pl.pitch=Math.max(-1.5,Math.min(1.5,Pl.pitch));Pl.shake=Math.max(0,Pl.shake-dt*.25);const sh=Pl.shake*(Math.random()-.5);if(sprint)Pl.leanSel=0;const ln=sprint?0:Math.max(-1,Math.min(1,(keys.le?1:0)-(keys.lq?1:0)+(Pl.leanSel||0)));$('#bQ').classList.toggle('on',Pl.leanSel==-1);$('#bE').classList.toggle('on',Pl.leanSel==1);Pl.leanV=(Pl.leanV||0)+(ln-(Pl.leanV||0))*Math.min(1,dt*9);const rx_=Math.cos(Pl.yaw),rz_=-Math.sin(Pl.yaw),ey=Pl.y+Pl.eye,sg=Math.sign(Pl.leanV);let lo=Math.abs(Pl.leanV)*.42;if(sg){while(lo>0&&(solidVoxel(Math.floor(Pl.x+rx_*sg*(lo+.18)),Math.floor(Pl.z+rz_*sg*(lo+.18)),Math.floor(ey))||solidVoxel(Math.floor(Pl.x+rx_*sg*(lo+.18)),Math.floor(Pl.z+rz_*sg*(lo+.18)),Math.floor(ey-.8))))lo-=.04;lo=Math.max(0,lo)}const lf=Math.abs(Pl.leanV)>.001?lo/(Math.abs(Pl.leanV)*.42):0;Pl.leanSh=lo*sg;cam.position.set(Pl.x+rx_*Pl.leanSh,ey+Math.sin(walkT*2)*camBob*(sprint?1:.58)-Math.abs(Pl.leanSh)*.08,Pl.z+rz_*Pl.leanSh);cam.rotation.set(Pl.pitch+sh,Pl.yaw+sh*.7,sh*2+Math.sin(walkT)*camBob*.11-Pl.leanV*lf*.2)}
  updateWeather(dt);sup=Math.max(0,sup-dt*.4);bloom=Math.max(0,bloom-dt*.05);punch=Math.max(0,punch-dt*7);crates.forEach(c=>{c.rotation.y+=dt;if(c.userData.t>0){c.userData.t-=dt;c.visible=c.userData.t<=0}else if(!NET.started&&!Pl.dead&&Math.hypot(c.position.x-Pl.x,c.position.z-Pl.z)<1.3){Pl.hp=Math.min(100,Pl.hp+35);Pl.ar=100;Pl.gr=Math.min(4,Pl.gr+2);WS.forEach(q=>q&&(q.r=q.st.mag*5));c.userData.t=25;c.visible=false;feed('Suprimentos coletados: vida, colete, munição e granadas');tone(660,.12,.12,'sine')}});if(lt.intensity>0){lt.userData.t-=dt;lt.intensity=Math.max(0,lt.userData.t*20)}
  if(w){const r=w.rig,a=Pl.act,s=w.st;aimT+=((aimOn&&!sprint&&!(a&&a.n!=='bolt'&&a.n!=='draw'))?1:-1)*dt/Math.max(.1,s.aim);aimT=Math.max(0,Math.min(1,aimT));const ai=aimInfo(w),z=1+(ai.z-1)*aimT,fov=2*Math.atan(Math.tan(37.5*D2R)/z)/D2R+punch*1.5;cam.fov+=(fov-cam.fov)*Math.min(1,dt*14);cam.updateProjectionMatrix();const grenadeAct=!!(a&&a.n==='grenade'),full=ai.full&&aimT>.92&&!grenadeAct,scopeEl=$('#scope');scopeEl.hidden=!full||!!Pl.mortarOperatingId;scopeEl.dataset.sight=full?(w.sel.scope||'default'):'default';scopeEl.classList.remove('model-reticle');holder.visible=!full&&!Pl.mortarOperatingId;$('#dot').hidden=!(aimT>.8&&ai.dot&&!full&&!Pl.mortarOperatingId);$('#cross').style.opacity=aimT>.3?0:1;r.root.visible=!Pl.dead&&!grenadeAct&&!Pl.mortarOperatingId;if(grenadeView)grenadeView.root.visible=grenadeAct;const off=r.idle.clone().multiplyScalar(-1).lerp(r.iron.clone().multiplyScalar(-1),aimT);r.root.position.copy(off);bobT+=dt*(sprint?10:7)*mvAmt;let px=Math.sin(bobT)*.006*mvAmt*(1-aimT*.8),py=Math.abs(Math.cos(bobT))*.008*mvAmt*(1-aimT*.8),pz=0,rx=0,ry=0,rz=0;const spT=sprint?1:0;w.sp=(w.sp||0)+(spT-(w.sp||0))*Math.min(1,dt*9);rx-=w.sp*.6;ry+=w.sp*.2;py-=w.sp*.55;px+=w.sp*.05;if(a){const p=a.d?Math.min(a.t/a.d,1):1;if(a.fb){const sn=Math.sin(Math.PI*p);if(a.n==='draw'){py-=.45*(1-p);rx-=1*(1-p)}else if(a.n==='rl'){rx+=.5*sn;rz+=.4*sn;py-=.12*sn}else if(a.n==='insp'){ry+=sn*1.3;rz+=Math.sin(6.28*p)*.4}}}r.update(dt);holder.position.set(px,py,pz+punch*.012);holder.rotation.set(rx+punch*.012,ry,rz);actUpdate(dt);flashT-=dt;const fo=flashT>0&&holder.visible&&!full&&!s.silenced;fl.visible=fl2.visible=fo;if(fo&&r.flash){const m=r.root.localToWorld(r.flash.clone());fl.position.copy(m);fl.quaternion.copy(cam.quaternion);fl.rotateZ(Math.random()*6);fl2.position.copy(m);if(Math.random()<.6)smoke(m,1,.8,0x999999)}const ls=r.atts&&r.atts.laser;if(ls){if(!w.lz){w.lz=new T.Mesh(new T.SphereGeometry(.04,6,6),new T.MeshBasicMaterial({color:0xff2222,depthTest:false}));scene.add(w.lz)}const d=V(0,0,-1).applyQuaternion(cam.quaternion),o=cam.position;w.lz.position.copy(o).addScaledVector(d,rayWorld(o,d,60)-.05);w.lz.visible=holder.visible&&!full&&cur===WS.indexOf(w)}else if(w.lz)w.lz.visible=false;$('#am').innerHTML=s.name+' ['+s.modes[w.mode%s.modes.length].toUpperCase()+']<br>'+w.a+' / '+w.r+'<br><span style="font-size:13px">🛡'+Math.ceil(Pl.ar)+' 💣'+Pl.gr+(ai.z>1.3?' 🔍'+ai.z.toFixed(1)+'x':'')+'</span>'}
- if(!NET.started)for(const b of bots)updateBot(b,dt);updateRemoteActors(dt);updateFlags();for(let i=bul.length-1;i>=0;i--)stepBullet(bul[i],dt,i);updGren(dt);updateMortarSystemsSafe(dt);updateOfficialExplosionFX(dt);updateScorchPatches();for(const m of pool){if(!m.visible)continue;m.v.y-=m.gr*dt;m.position.addScaledVector(m.v,dt);const g=hgt(m.position.x,m.position.z);if(m.position.y<g+m.s/2){m.position.y=g+m.s/2;m.v.y*=-m.b;m.v.x*=.6;m.v.z*=.6}m.life-=dt;m.scale.setScalar(m.s*Math.min(1,m.life/.3));if(m.life<=0)m.visible=false}
+ if(!NET.started)for(const b of bots)updateBot(b,dt);updateRemoteActors(dt);updateFlags();for(let i=bul.length-1;i>=0;i--)stepBullet(bul[i],dt,i);updGren(dt);updateMortarSystems(dt);updateOfficialExplosionFX(dt);updateScorchPatches();for(const m of pool){if(!m.visible)continue;m.v.y-=m.gr*dt;m.position.addScaledVector(m.v,dt);const g=hgt(m.position.x,m.position.z);if(m.position.y<g+m.s/2){m.position.y=g+m.s/2;m.v.y*=-m.b;m.v.x*=.6;m.v.z*=.6}m.life-=dt;m.scale.setScalar(m.s*Math.min(1,m.life/.3));if(m.life<=0)m.visible=false}
  if(!NET.started||NET.role==='host'){MATCH.time=Math.max(0,MATCH.time-dt);checkMatchEnd()}if(NET.started)sendNetworkTick(dt);const mode=cfg.mode==='ctf'?'BANDEIRA':'MATANÇA',score=cfg.mode==='ctf'?`${MATCH.caps.A} × ${MATCH.caps.B} CAP`:`${MATCH.score.A} × ${MATCH.score.B}`;$('#hp').textContent='❤ '+Math.ceil(Pl.hp)+' · LADO '+Pl.team;$('#sc').textContent=`A ${score} B · ${formatTime(MATCH.time)} · ${mode}`;}
-let lastFrameErrorAt=0;
-function loop(){
- requestAnimationFrame(loop);
- try{
-  const dt=Math.min(clock.getDelta(),.05);
-  if(previewActive&&previewScene&&!run){if(previewRig)previewRig.update(dt);if(previewWrap){previewT+=dt;previewWrap.rotation.set(previewPitch,previewYaw+(previewDrag?0:Math.sin(previewT*.7)*.22),.02)}ren.render(previewScene,previewCam);return}
-  if(run){if(G())update(dt);else{console.error('Voxel Strike: partida ativa sem arma principal (WS[0]).');if(Date.now()-lastFrameErrorAt>2500){lastFrameErrorAt=Date.now();feed('Arma não carregada — volte ao menu e tente novamente.')}}}
-  if(ren&&scene&&cam)ren.render(scene,cam);
- }catch(err){
-  console.error('Erro no loop do Voxel Strike:',err);
-  if(Date.now()-lastFrameErrorAt>2500){lastFrameErrorAt=Date.now();const f=$('#feed');if(f)f.textContent='Erro interno da partida: '+(err&&err.message||err)}
-  try{if(ren&&scene&&cam)ren.render(scene,cam)}catch(renderErr){console.error('Erro ao renderizar a cena:',renderErr)}
- }
-}
+function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.05);if(previewActive&&previewScene){if(previewRig)previewRig.update(dt);if(previewWrap){previewT+=dt;previewWrap.rotation.set(previewPitch,previewYaw+(previewDrag?0:Math.sin(previewT*.7)*.22),.02)}ren.render(previewScene,previewCam);return}if(run&&G())update(dt);ren.render(scene,cam)}
 /* ========== FIRESTORE: DIRETÓRIO PÚBLICO DE SALAS ========== */
 const VOXEL_ROOMS_COLLECTION='voxelStrikeRooms';
 const FIREBASE_WEB_SDK_VERSION='13.4.0';
@@ -1320,27 +1282,9 @@ function spawnCosmeticBullet(origin,dir,weaponId){const s=TZ.stats(weaponId,{}),
 /* ========== INPUT ========== */
 const ui=$('#ui'),menu=$('#menu'),js=$('#js'),jk=$('#jk');let jt=null,lt2=null,jc,lp,sprintBtn=false;
 const look=(dx,dy)=>{const w=G(),z=w&&aimT>.5?aimInfo(w).z:1,s=.005*cfg.sens/Math.sqrt(z);Pl.yaw-=dx*s;Pl.pitch-=dy*s;Pl.pitch=Math.max(-1.5,Math.min(1.5,Pl.pitch))};
-const controlTarget=e=>e.target&&e.target.closest&&e.target.closest('#deathScreen,#roundEnd,#mortarPanel,.b,button,input,select,label');
-if('PointerEvent' in window){
- ui.addEventListener('pointerdown',e=>{
-  if(e.pointerType==='mouse'||controlTarget(e))return;
-  e.preventDefault();
-  try{ui.setPointerCapture(e.pointerId)}catch(_){}
-  if(e.clientX<innerWidth*.4&&jt==null){jt=e.pointerId;jc={x:e.clientX,y:e.clientY};js.hidden=false;js.style.left=e.clientX-50+'px';js.style.top=e.clientY-50+'px';jk.style.transform='none'}
-  else if(lt2==null){lt2=e.pointerId;lp={x:e.clientX,y:e.clientY}}
- },{passive:false});
- ui.addEventListener('pointermove',e=>{
-  if(e.pointerId!==jt&&e.pointerId!==lt2)return;e.preventDefault();
-  if(e.pointerId===jt){let dx=(e.clientX-jc.x)/50,dy=(e.clientY-jc.y)/50;const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}mv.x=dx;mv.y=-dy;jk.style.transform=`translate(${dx*30}px,${dy*30}px)`}
-  else if(e.pointerId===lt2){look(e.clientX-lp.x,e.clientY-lp.y);lp={x:e.clientX,y:e.clientY}}
- },{passive:false});
- const pointerEnd=e=>{if(e.pointerId===jt){jt=null;mv.x=mv.y=0;js.hidden=true;jk.style.transform='none'}if(e.pointerId===lt2)lt2=null};
- ui.addEventListener('pointerup',pointerEnd);ui.addEventListener('pointercancel',pointerEnd);ui.addEventListener('lostpointercapture',pointerEnd);
-}else{
- ui.addEventListener('touchstart',e=>{if(controlTarget(e))return;e.preventDefault();for(const t of e.changedTouches){if(t.clientX<innerWidth*.4&&jt==null){jt=t.identifier;jc={x:t.clientX,y:t.clientY};js.hidden=false;js.style.left=t.clientX-50+'px';js.style.top=t.clientY-50+'px';jk.style.transform='none'}else if(lt2==null){lt2=t.identifier;lp={x:t.clientX,y:t.clientY}}}},{passive:false});
- ui.addEventListener('touchmove',e=>{if(controlTarget(e))return;e.preventDefault();for(const t of e.changedTouches){if(t.identifier==jt){let dx=(t.clientX-jc.x)/50,dy=(t.clientY-jc.y)/50;const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}mv.x=dx;mv.y=-dy;jk.style.transform=`translate(${dx*30}px,${dy*30}px)`}else if(t.identifier==lt2){look(t.clientX-lp.x,t.clientY-lp.y);lp={x:t.clientX,y:t.clientY}}}},{passive:false});
- const tend=e=>{for(const t of e.changedTouches){if(t.identifier==jt){jt=null;mv.x=mv.y=0;js.hidden=true}if(t.identifier==lt2)lt2=null}};ui.addEventListener('touchend',tend);ui.addEventListener('touchcancel',tend);
-}
+ui.addEventListener('touchstart',e=>{if(e.target.closest('#deathScreen')||e.target.closest('#roundEnd')||e.target.closest('#mortarPanel'))return;if(e.target.closest('.b')){e.preventDefault();return}e.preventDefault();for(const t of e.changedTouches){if(t.clientX<innerWidth*.4&&jt==null){jt=t.identifier;jc={x:t.clientX,y:t.clientY};js.hidden=false;js.style.left=t.clientX-50+'px';js.style.top=t.clientY-50+'px';jk.style.transform='none'}else if(lt2==null){lt2=t.identifier;lp={x:t.clientX,y:t.clientY}}}},{passive:false});
+ui.addEventListener('touchmove',e=>{if(e.target.closest('#deathScreen')||e.target.closest('#roundEnd')||e.target.closest('#mortarPanel'))return;if(e.target.closest('.b')){e.preventDefault();return}e.preventDefault();for(const t of e.changedTouches){if(t.identifier==jt){let dx=(t.clientX-jc.x)/50,dy=(t.clientY-jc.y)/50;const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}mv.x=dx;mv.y=-dy;jk.style.transform=`translate(${dx*30}px,${dy*30}px)`}else if(t.identifier==lt2){look(t.clientX-lp.x,t.clientY-lp.y);lp={x:t.clientX,y:t.clientY}}}},{passive:false});
+const tend=e=>{for(const t of e.changedTouches){if(t.identifier==jt){jt=null;mv.x=mv.y=0;js.hidden=true}if(t.identifier==lt2)lt2=null}};ui.addEventListener('touchend',tend);ui.addEventListener('touchcancel',tend);
 const controlReleases=new Map();function B(id,dn,up){const e=$('#'+id);let held=false,pointerId=null,lastPointer=null;const down=ev=>{ev.preventDefault();ev.stopPropagation();if(held)return;held=true;pointerId=ev.pointerId;lastPointer={x:ev.clientX,y:ev.clientY};e.classList.add('a');try{e.setPointerCapture(pointerId)}catch(_){}dn()};const move=ev=>{if(id!=='bF'||!held||ev.pointerId!==pointerId)return;ev.preventDefault();if(lastPointer){const dx=ev.clientX-lastPointer.x,dy=ev.clientY-lastPointer.y;if(dx||dy)look(dx,dy)}lastPointer={x:ev.clientX,y:ev.clientY}};const release=ev=>{if(!held)return;held=false;e.classList.remove('a');if(up)up();const pid=ev&&Number.isInteger(ev.pointerId)?ev.pointerId:pointerId;pointerId=null;lastPointer=null;if(pid!==null&&pid!==undefined&&e.hasPointerCapture&&e.hasPointerCapture(pid))try{e.releasePointerCapture(pid)}catch(_){}};controlReleases.set(id,release);e.addEventListener('pointerdown',down);e.addEventListener('pointermove',move);e.addEventListener('pointerup',release);e.addEventListener('pointercancel',release);e.addEventListener('lostpointercapture',release);}
 B('bF',()=>{if(Pl.mortarOperatingId){fireMortar();return}firing=true;fire()},()=>{firing=false;if(G()&&G().st.modes[G().mode%G().st.modes.length]!='burst')Pl.burst=0});B('bJ',()=>keys.sp=1,()=>keys.sp=0);B('bR',reload);B('bW',()=>setW(1-cur));B('bI',inspect);B('bS',()=>{aimOn=!aimOn});B('bG',grenade);B('bC',()=>crouch=!crouch);B('bX',()=>{sprintBtn=!sprintBtn;if(sprintBtn){crouch=false;aimOn=false}},()=>{});B('bQ',()=>{Pl.leanSel=Pl.leanSel==-1?0:-1},()=>{});B('bE',()=>{Pl.leanSel=Pl.leanSel==1?0:1},()=>{});B('bM',toggleMode);B('bT',toggleMortar);
 $('#mortarPanel').addEventListener('pointerdown',e=>e.stopPropagation());$('#mortarPanel').addEventListener('mousedown',e=>e.stopPropagation());$('#mortarPanel').addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});$('#mortarFire').addEventListener('click',fireMortar);$('#mortarReload').addEventListener('click',reloadMortar);$('#mortarExit').addEventListener('click',()=>{Pl.mortarOperatingId=null;$('#mortarPanel').hidden=true;updateMortarProximity()});$('#mortarLeft').addEventListener('click',()=>rotateMortar(-.08,0));$('#mortarRight').addEventListener('click',()=>rotateMortar(.08,0));$('#mortarUp').addEventListener('click',()=>rotateMortar(0,.035));$('#mortarDown').addEventListener('click',()=>rotateMortar(0,-.035));
@@ -1443,17 +1387,8 @@ async function leaveAppFullscreen(){
 function syncScreenBtn(){if(!screenBtn)return;const active=fullscreenActive();screenBtn.textContent=active?'▁ MINIMIZAR':'⛶ MAXIMIZAR';screenBtn.setAttribute('aria-label',active?'Minimizar/restaurar a tela':'Maximizar a tela');screenBtn.title=screenBtn.getAttribute('aria-label');screenBtn.dataset.fullscreen=active?'on':'off'}
 async function toggleScreenSize(){try{if(fullscreenActive())await leaveAppFullscreen();else await enterAppFullscreen()}catch(e){console.warn('Tela cheia indisponível neste navegador:',e)}finally{syncScreenBtn()}}
 if(screenBtn){screenBtn.addEventListener('click',toggleScreenSize);document.addEventListener('fullscreenchange',syncScreenBtn);document.addEventListener('webkitfullscreenchange',syncScreenBtn);syncScreenBtn()}
-let startingGame=false;
-$('#bPlay').onclick=async()=>{const b=$('#bPlay');if(startingGame)return;startingGame=true;b.disabled=true;b.textContent='PREPARANDO PARTIDA...';try{
- if(!inited)init();if(AC&&AC.state==='suspended')await AC.resume();
- if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();NB=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
- try{await enterAppFullscreen()}catch(e){console.warn('Não foi possível ativar tela cheia ao iniciar:',e)}
- if(!WS[0]||WS[0].id!==cfg.ld.p.id||WS[1].id!==cfg.ld.s.id||JSON.stringify(WS[0].sel)!==JSON.stringify(cfg.ld.p.att)||JSON.stringify(WS[1].sel)!==JSON.stringify(cfg.ld.s.att)||WS[0].skin!==cfg.skin){await equipAll();WS.forEach(w=>w.skin=cfg.skin)}
- await beginMatch();b.textContent='CONTINUAR';
- }catch(e){run=false;ui.hidden=true;menu.hidden=false;show('m1');b.textContent='ERRO AO INICIAR';console.error('Falha ao iniciar partida:',e);feed('Não foi possível iniciar: '+(e&&e.message||e))}
- finally{startingGame=false;b.disabled=false}
-};
-function returnToMainMenu(){if(NET.enabled||NET.peer)netLeave(false);run=false;resetHeldInputs();if(previewActive)leavePreview();clearMortarSystems();Pl.act=null;$('#roundEnd').hidden=true;$('#deathScreen').hidden=true;$('#deathActions').hidden=true;menu.hidden=false;ui.hidden=true;show('m1');syncScreenBtn();$('#bPlay').textContent='JOGAR';if(document.exitPointerLock)document.exitPointerLock()}
+$('#bPlay').onclick=async()=>{const b=$('#bPlay');b.textContent='PREPARANDO PARTIDA...';if(!inited)init();if(AC&&AC.state==='suspended')AC.resume();if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();NB=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}try{await enterAppFullscreen()}catch(e){console.warn('Não foi possível ativar tela cheia ao iniciar:',e)}try{if(!WS[0]||WS[0].id!==cfg.ld.p.id||WS[1].id!==cfg.ld.s.id||JSON.stringify(WS[0].sel)!==JSON.stringify(cfg.ld.p.att)||JSON.stringify(WS[1].sel)!==JSON.stringify(cfg.ld.s.att)||WS[0].skin!==cfg.skin){await equipAll();WS.forEach(w=>w.skin=cfg.skin)}await beginMatch()}catch(e){b.textContent='ERRO: '+e.message;console.error(e);return}b.textContent='CONTINUAR';};
+function returnToMainMenu(){if(NET.enabled||NET.peer)netLeave(false);clearMortarSystems();run=false;resetHeldInputs();Pl.act=null;$('#roundEnd').hidden=true;$('#deathScreen').hidden=true;$('#deathActions').hidden=true;menu.hidden=false;ui.hidden=true;show('m1');syncScreenBtn();$('#bPlay').textContent='JOGAR';if(document.exitPointerLock)document.exitPointerLock()}
 let roundTransitionBusy=false;
 $('#bRematch').addEventListener('click',async e=>{e.preventDefault();e.stopPropagation();if(roundTransitionBusy||NET.enabled&&NET.role!=='host')return;roundTransitionBusy=true;const b=$('#bRematch');b.disabled=true;b.textContent='INICIANDO...';try{resetHeldInputs();if(NET.enabled&&NET.role==='host')await startOnlineRoundHost();else await beginMatch()}catch(err){console.error('Falha ao iniciar nova partida:',err);$('#roundEnd').hidden=false;b.textContent='TENTAR NOVAMENTE'}finally{roundTransitionBusy=false;if(run){b.disabled=false;b.textContent='NOVA PARTIDA'}else if(NET.enabled&&NET.role==='host'){b.disabled=false;b.textContent='TENTAR NOVAMENTE'}}});
 $('#bMenu').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();if(roundTransitionBusy)return;returnToMainMenu()});

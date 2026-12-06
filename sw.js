@@ -1,4 +1,3 @@
-// Build 2026-12-06: força a atualização do Service Worker após a correção do morteiro.
 importScripts('assets.js');
 const CN='voxel-strike-'+self.ASSETS_VER;
 self.addEventListener('install',e=>self.skipWaiting());
