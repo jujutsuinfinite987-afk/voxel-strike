@@ -121,3 +121,12 @@ CORREÇÃO DOS ENCAIXES DE BRAÇO POR ARMA (VERSÃO ATUAL)
 - O host controla dano, eliminações, bandeiras, placar e cronômetro. Os participantes visualizam movimentos, direção da mira, agachamento/corrida, armas, disparos, recargas, granadas, vida, mortes e respawns através dos snapshots PeerJS/WebRTC.
 - PeerJS Cloud ainda é usado para o primeiro handshake. Algumas redes móveis/roteadores restritivos podem exigir TURN para conectar; a lista Firestore não substitui STUN/TURN ou o serviço de sinalização PeerJS.
 - A tela SALAS ONLINE mostra os servidores disponíveis enquanto aberta; o listener do Firestore é encerrado ao sair da tela e durante a partida para evitar leituras desnecessárias.
+
+--- ATUALIZACAO: NPCs COM ARMAS 3D E ANIMACOES DE COMBATE ---
+- Os bots agora recebem AK-47, Desert Eagle, SPAS-12 e Kar98. A distribuição alterna por dupla para manter as mesmas armas representadas nos lados A e B.
+- Cada NPC possui arma visível presa ao conjunto do personagem, munição no carregador, reserva e estados próprios de disparo, recarga e ação do ferrolho/bomba.
+- Quando estão próximos do jogador, até 26 NPCs usam os modelos 3D e os clipes de animação originais TaCZ: pose idle, disparo, recarga, saque, ferrolho e sequência de cartuchos quando disponível.
+- AK-47 e Desert Eagle executam as animações de troca de carregador. SPAS-12 e Kar98 recarregam cartucho por cartucho; a SPAS executa o movimento da bomba e a Kar98 o ciclo do ferrolho após o disparo.
+- NPCs distantes usam uma representação low-poly específica de cada arma e poses simplificadas de braços/arma. Isso preserva a leitura visual de qual arma cada soldado carrega sem manter centenas de rigs completos ativos.
+- O nível de detalhe sobe e desce conforme a distância. Se isso ocorrer durante uma ação, a animação 3D retoma aproximadamente no estágio atual em vez de reiniciar na pose idle.
+- O cache offline foi regenerado para incluir o código atualizado.
