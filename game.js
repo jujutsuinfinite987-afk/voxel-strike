@@ -1,4 +1,4 @@
-const T=THREE,$=s=>document.querySelector(s),PX=0.0625,CS=1,MW=220,MH=150,D2R=Math.PI/180,CROSS_ROADS=[35,70,110,150,185];
+const T=THREE,$=s=>document.querySelector(s),PX=0.0625,CS=1,MW=160,MH=108,D2R=Math.PI/180,CROSS_ROADS=[25,50,80,110,135];
 /* ========== MUNDO VOXEL FIXO: 1 METRO = 1 BLOCO ========== */
 const BASE_Y=-4,PLAYER_HEIGHT=2,CROUCH_HEIGHT=1.5,STEP_UP=1.001,AUTO_JUMP=true;
 const WORLD_DATA=(()=>{
@@ -11,27 +11,6 @@ const WORLD_DATA=(()=>{
   const n=1.75+.62*Math.sin(i*.063)+.48*Math.cos(j*.091)+.32*Math.sin((i+j)*.047)+.22*Math.cos((i-j)*.035);
   H[j][i]=Math.max(1,Math.min(3,Math.round(n)));
  }
- // Cinco morros grandes dão novos corredores elevados, linhas de visão e rotas de subida.
- const hillCenters=[[42,32,15,4.8],[82,116,18,5.2],[116,42,17,4.7],[158,116,18,5.4],[190,34,16,4.8]];
- for(const [cx,cz,rise,peak] of hillCenters){
-  for(let j=Math.max(2,cz-rise-2);j<=Math.min(MH-3,cz+rise+2);j++)for(let i=Math.max(2,cx-rise-2);i<=Math.min(MW-3,cx+rise+2);i++){
-   const d=Math.hypot(i-cx,(j-cz)*1.04);if(d>rise)continue;const t=1-d/rise;const shaped=t*t*(3-2*t);H[j][i]=Math.min(7,Math.max(H[j][i],Math.round(1+(peak-1)*shaped)));
-  }
- }
- // Trilhas de subida em zigue-zague: caminhos de terra largos contornam os cinco morros.
- for(let h=0;h<hillCenters.length;h++){
-  const [cx,cz,rise]=hillCenters[h];
-  for(let n=0;n<=112;n++){
-   const t=n/112,rad=rise*(.94-.88*t),ang=t*Math.PI*3.15+h*.83;
-   const x=Math.round(cx+Math.cos(ang)*rad),z=Math.round(cz+Math.sin(ang)*rad);
-   for(let w=-1;w<=1;w++){const px=x+(w===0?0:Math.round(-Math.sin(ang)*w)),pz=z+(w===0?0:Math.round(Math.cos(ang)*w));
-    if(px>1&&pz>1&&px<MW-1&&pz<MH-1&&Math.abs(pz-center(px))>5){M[pz][px]='t'}
-   }
-  }
- }
- // Platôs nivelados para as bases e pequenas aldeias; evitam construções flutuantes.
- const lots=[[20,75,10,3],[200,75,10,3],[52,44,6,0],[165,42,6,0],[78,120,6,0],[148,120,6,0],[28,108,6,0],[192,108,6,0]];
- for(const [cx,cz,r,forced] of lots){let base=forced||1;for(let j=Math.max(2,cz-r);j<=Math.min(MH-3,cz+r);j++)for(let i=Math.max(2,cx-r);i<=Math.min(MW-3,cx+r);i++)if(Math.hypot(i-cx,j-cz)<=r)base=Math.max(base,H[j][i]);for(let j=Math.max(2,cz-r);j<=Math.min(MH-3,cz+r);j++)for(let i=Math.max(2,cx-r);i<=Math.min(MW-3,cx+r);i++)if(Math.hypot(i-cx,j-cz)<=r){H[j][i]=base;M[j][i]='.'}}
  // Caminho principal de terra, com dois blocos de largura e bordas em degraus.
  for(let i=2;i<MW-2;i++){
   const z0=center(i);
@@ -58,7 +37,7 @@ const WORLD_DATA=(()=>{
   }
  }
  // Suaviza transições: toda diferença normal entre blocos vizinhos é no máximo um bloco.
- for(let pass=0;pass<12;pass++){
+ for(let pass=0;pass<8;pass++){
   let changed=false;
   for(let j=1;j<MH-1;j++)for(let i=1;i<MW-1;i++){
    for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){
@@ -104,7 +83,7 @@ function grav(e,dt){
  if(next>e.y&&bodyBlocked(e.x,e.z,r,next,height)){e.vy=0;next=e.y}
  if(e.vy<=0&&next<=ground){e.y=ground;e.vy=0;e.on=true}else{e.y=next;e.on=false}
 }
-const walk=(i,j)=>inWorld(i,j)&&i>0&&j>0&&i<MW-1&&j<MH-1&&hgt(i+.5,j+.5)<8&&!staticProps.has(key3(i,j,HEIGHTS[j][i]))&&!staticProps.has(key3(i,j,HEIGHTS[j][i]+1));
+const walk=(i,j)=>inWorld(i,j)&&i>0&&j>0&&i<MW-1&&j<MH-1&&hgt(i+.5,j+.5)<5&&!staticProps.has(key3(i,j,HEIGHTS[j][i]))&&!staticProps.has(key3(i,j,HEIGHTS[j][i]+1));
 function path(sx,sz,tx,tz){
  const si=Math.floor(sx/CS),sj=Math.floor(sz/CS),ti=Math.floor(tx/CS),tj=Math.floor(tz/CS),k=(i,j)=>j*MW+i,pr=new Map([[k(si,sj),-1]]),q=[[si,sj]];
  for(let h=0;h<q.length;h++){const[i,j]=q[h];if(i===ti&&j===tj)break;for(const[di,dj]of[[1,0],[-1,0],[0,1],[0,-1]]){const ni=i+di,nj=j+dj;if(!walk(ni,nj)||pr.has(k(ni,nj))||Math.abs(hgt(ni+.5,nj+.5)-hgt(i+.5,j+.5))>STEP_UP)continue;pr.set(k(ni,nj),k(i,j));q.push([ni,nj])}}
@@ -122,6 +101,7 @@ const mv={x:0,y:0},G=()=>WS[cur],rv=s=>new T.Vector3((Math.random()-.5)*s,Math.r
 const NET={enabled:false,role:'',peer:null,conn:null,conns:new Map(),roster:new Map(),remotePlayers:new Map(),localId:'',hostId:'',peerId:'',roomId:'',roomRef:null,maxPlayers:2,slot:0,team:'A',started:false,mode:'slaughter',name:'Soldado',stateAcc:0,matchAcc:0,shotSeq:0,grenadeSeq:0,nextShotAt:new Map(),pendingRespawn:false,roomClosing:false,fsDb:null,fsApi:null,fsApp:null,fsPromise:null,roomsUnsub:null,roomsPruneTimer:null,roomsData:[],roomHeartbeatTimer:null};
 let grenadeView=null,grenadeViewSkin=null;
 const mortars=[],mortarShells=[];let mortarModelPromise=null,mortarTexture=null,mortarAudio={fire:null,load:null,distant:null},mortarPanelAcc=0;
+const BOT_MORTAR_AI={nextAt:{A:120,B:120},lastOperator:{A:null,B:null},shotsPerVisit:3,interval:120};
 /* ========== SKINS / PERSONAGEM (original) ========== */
 function paint(o,k=1){const c=document.createElement('canvas');c.width=c.height=64*k;const g=c.getContext('2d');g.scale(k,k);const R=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
  R(0,0,32,16,o.skin);R(8,0,8,8,o.hair);R(0,8,32,2,o.hair);R(24,8,8,8,o.hair);R(9,12,2,1,'#fff');R(10,12,1,1,o.eye);R(13,12,2,1,'#fff');R(13,12,1,1,o.eye);R(11,14,2,1,'#9a5040');
@@ -224,7 +204,7 @@ function buildWorld(){
  // Vegetação voxel em cubos inteiros; árvores não bloqueiam os caminhos principais.
  let seed=90512026;const rnd=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646};
  const treeSites=[];
- for(let tries=0;tries<4600&&treeSites.length<108;tries++){
+ for(let tries=0;tries<2800&&treeSites.length<64;tries++){
   const i=5+(rnd()*(MW-10)|0),j=5+(rnd()*(MH-10)|0);
   if(MAP[j][i]!=='.')continue;
   if(Math.abs(j-roadCenter(i))<8||CROSS_ROADS.some(x=>Math.abs(i-x)<4))continue;
@@ -247,60 +227,12 @@ function buildWorld(){
   }
  }
  // Pedras e pequenas ruínas feitas de blocos, afastadas do caminho central.
- for(let n=0;n<270;n++){
+ for(let n=0;n<155;n++){
   const i=4+(rnd()*(MW-8)|0),j=4+(rnd()*(MH-8)|0);if(Math.abs(j-roadCenter(i))<6||CROSS_ROADS.some(x=>Math.abs(i-x)<3))continue;
   const base=HEIGHTS[j][i];queueBlock(i,j,base,'stone','prop');
   if(n%6===0)queueBlock(i+1,j,base,'stone','prop');
  }
- // Casas de madeira e pedra com portas, janelas e telhados inclinados.
- const buildHouse=(cx,cz,variant=0)=>{
-  const base=HEIGHTS[cz][cx],w=variant%2?9:8,d=variant%2?8:7,halfW=Math.floor(w/2),halfD=Math.floor(d/2);
-  for(let x=-halfW;x<=halfW;x++)for(let z=-halfD;z<=halfD;z++){const i=cx+x,j=cz+z;if(!inWorld(i,j))continue;
-   const edge=Math.abs(x)===halfW||Math.abs(z)===halfD;
-   if(!edge)continue;
-   for(let k=0;k<3;k++){const door=(z===halfD&&x===0&&k<2),window=(k===1&&((z===-halfD||z===halfD)&&Math.abs(x)===2|| (x===-halfW||x===halfW)&&Math.abs(z)===2));if(door||window)continue;queueBlock(i,j,base+k,k===0?'stone':'wood','prop')}
-  }
-  // Soleira e vigas interiores ajudam a leitura do volume, sem bloquear a passagem.
-  for(let x=-halfW+1;x<halfW;x++)if(x!==0)queueBlock(cx+x,cz+halfD,base,'stone','prop');
-  for(let x=-halfW;x<=halfW;x++){queueBlock(cx+x,cz-halfD,base+3,'wood','prop');queueBlock(cx+x,cz-halfD+1,base+4,'wood','prop');queueBlock(cx+x,cz-halfD+2,base+5,'wood','prop')}
-  for(let x=-halfW;x<=halfW;x++){queueBlock(cx+x,cz+halfD,base+3,'wood','prop');queueBlock(cx+x,cz+halfD-1,base+4,'wood','prop')}
-  for(let z=-halfD;z<=halfD;z++){queueBlock(cx-halfW,cz+z,base+3,'wood','prop');queueBlock(cx+halfW,cz+z,base+3,'wood','prop')}
- };
- [[52,44,0],[165,42,1],[78,120,0],[148,120,1],[28,108,1],[192,108,0]].forEach(v=>buildHouse(...v));
- // Bases A/B: torre de observação, casamatas baixas, trincheiras e coberturas escalonadas.
- const buildBase=(cx,cz)=>{const base=HEIGHTS[cz][cx];
-  // Perímetro defensivo com dois acessos.
-  for(let x=-9;x<=9;x++)for(const z of [-7,7])if(Math.abs(x)>2)for(let k=0;k<2;k++)queueBlock(cx+x,cz+z,base+k,'stone','prop');
-  for(let z=-7;z<=7;z++)for(const x of [-9,9])for(let k=0;k<2;k++)queueBlock(cx+x,cz+z,base+k,'stone','prop');
-  // Torre compacta no fundo da base.
-  for(const [x,z] of [[-6,-5],[6,-5],[-6,-1],[6,-1]])for(let k=0;k<5;k++)queueBlock(cx+x,cz+z,base+k,'wood','prop');
-  for(let x=-7;x<=7;x++)for(let z=-6;z<=0;z++)if(x===-7||x===7||z===-6||z===0)queueBlock(cx+x,cz+z,base+5,'wood','prop');
-  // Trincheiras em zigue-zague fora do perímetro.
-  for(let n=-8;n<=8;n++){if(Math.abs(n)%3===0)continue;for(let k=0;k<2;k++){queueBlock(cx+n,cz+10,base+k,'stone','prop');queueBlock(cx+n,cz+12,base+k,'stone','prop')}}
- };
- buildBase(20,75);buildBase(200,75);
- // Bunker central semi-enterrado, com entrada em rampa e teto de concreto.
- {const cx=110,cz=76,base=HEIGHTS[cz][cx];
-  for(let x=-6;x<=6;x++)for(let z=-4;z<=4;z++){const edge=Math.abs(x)===6||Math.abs(z)===4;if(edge){for(let k=0;k<3;k++){const doorway=z===4&&x===0&&k<2;if(!doorway)queueBlock(cx+x,cz+z,base+k,'stone','prop')}}else if((Math.abs(x)<=4&&Math.abs(z)<=2))queueBlock(cx+x,cz+z,base-1,'stone','prop')}
-  for(let x=-6;x<=6;x++)queueBlock(cx+x,cz-4,base+3,'stone','prop');
-  for(let x=-3;x<=3;x++)queueBlock(cx+x,cz+5,base,'dirt','prop');
-  for(let n=0;n<5;n++)queueBlock(cx-7+n,cz+5+n,base,'stone','prop');
- }
- // Postos de comunicação e pequenas guaritas nas rotas laterais.
- for(const [cx,cz] of [[62,20],[158,132],[112,18],[108,132]]){const base=HEIGHTS[cz][cx];
-  for(let k=0;k<6;k++){queueBlock(cx-2,cz,base+k,'wood','prop');queueBlock(cx+2,cz,base+k,'wood','prop')}
-  for(let x=-2;x<=2;x++)for(let z=-2;z<=2;z++)if(Math.abs(x)===2||Math.abs(z)===2)queueBlock(cx+x,cz+z,base+4,'wood','prop');
-  queueBlock(cx,cz,base+5,'stone','prop');
- }
- // Barricadas em linhas quebradas criam cobertura sem fechar os corredores.
- for(const [cx,cz,axis] of [[78,72,0],[142,76,0],[105,48,1],[116,105,1],[48,92,1],[172,94,1]]){const base=HEIGHTS[cz][cx];
-  for(let n=-5;n<=5;n++){if(Math.abs(n)===1||Math.abs(n)===4)continue;for(let k=0;k<2;k++)queueBlock(cx+(axis?n:0),cz+(axis?0:n),base+k,k?'wood':'stone','prop')}
- }
- // Coberturas baixas, sacos de areia voxel, barricadas e crateras de combate.
- for(const [cx,cz] of [[38,68],[62,86],[94,55],[126,96],[160,66],[184,88],[108,25],[112,128]]){const base=HEIGHTS[cz][cx];for(let n=-4;n<=4;n++){if(Math.abs(n)===4&&Math.abs(n)%2)continue;queueBlock(cx+n,cz,base,'dirt','prop');if(Math.abs(n)<3)queueBlock(cx+n,cz,base+1,'dirt','prop')}for(let n=-2;n<=2;n++)queueBlock(cx,cz+n,base,'stone','prop')}
- // Pequenos postos no alto dos morros, acessíveis pelas encostas.
- for(const [cx,cz] of [[42,32],[82,116],[116,42],[158,116],[190,34]]){const base=HEIGHTS[cz][cx];for(const [dx,dz] of [[-2,-2],[2,-2],[-2,2],[2,2]])for(let k=0;k<3;k++)queueBlock(cx+dx,cz+dz,base+k,'wood','prop');for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++)if(Math.abs(dx)===3||Math.abs(dz)===3)queueBlock(cx+dx,cz+dz,base+3,'wood','prop')}
- for(const [cx,cz] of [[13,13],[207,13],[16,140],[204,140],[68,10],[152,140],[42,54],[178,54]]){
+ for(const [cx,cz] of [[13,13],[147,13],[16,94],[144,94],[68,10],[92,98],[42,54],[118,54]]){
   const base=HEIGHTS[cz][cx];
   for(let k=0;k<3;k++){queueBlock(cx-1,cz,base+k,'stone','prop');queueBlock(cx+1,cz,base+k,'stone','prop')}
   queueBlock(cx,cz,base+2,'stone','prop');
@@ -321,7 +253,7 @@ function buildWorld(){
  for(const team of ['A','B']){const sideStart=team==='A'?0:MW/2,sideEnd=team==='A'?MW/2:MW;SPAWN_POOLS[team]=Array.from({length:3},(_,lane)=>{const lo=sideStart+(sideEnd-sideStart)*lane/3,hi=sideStart+(sideEnd-sideStart)*(lane+1)/3;return TR.filter(c=>c[0]>=lo&&c[0]<hi) }).filter(a=>a.length)}
  // Poças pequenas e planos de terra molhada, alinhados à altura real de cada bloco.
  const puddleTex=pxtex(g=>{g.fillStyle='rgba(43,77,82,.78)';g.fillRect(1,4,14,9);g.fillStyle='rgba(157,190,179,.7)';g.fillRect(3,5,7,1);g.fillRect(10,8,4,1)});let puddles=0;
- for(let tries=0;tries<1100&&puddles<58;tries++){
+ for(let tries=0;tries<720&&puddles<38;tries++){
   const i=3+(Math.random()*(MW-6)|0),j=3+(Math.random()*(MH-6)|0);if(MAP[j][i]!=='t'&&MAP[j][i]!=='d')continue;
   const m=new T.Mesh(new T.PlaneGeometry(.72,.38),new T.MeshBasicMaterial({map:puddleTex,transparent:true,opacity:.72,depthWrite:false,side:T.DoubleSide}));m.rotation.x=-Math.PI/2;m.rotation.z=Math.random()*Math.PI;m.position.set(i+.5,hgt(i+.5,j+.5)+.012,j+.5);scene.add(m);puddles++
  }
@@ -330,7 +262,7 @@ function buildWorld(){
  for(let i=0;i<rc;i++){const x=(Math.random()-.5)*24,z=(Math.random()-.5)*24,y=2+Math.random()*12;weatherOffsets[i*2]=x;weatherOffsets[i*2+1]=z;weatherY[i]=y;const k=i*6;ra[k]=x;ra[k+1]=y;ra[k+2]=z;ra[k+3]=x+.025;ra[k+4]=y+.13;ra[k+5]=z+.025}
  const rg=new T.BufferGeometry();rg.setAttribute('position',new T.BufferAttribute(ra,3));weatherLines=new T.LineSegments(rg,new T.LineBasicMaterial({color:0xdde8df,transparent:true,opacity:.13,depthWrite:false}));scene.add(weatherLines);
  for(let i=0;i<160;i++){const m=new T.Mesh(new T.BoxGeometry(.08,.08,.08),new T.MeshBasicMaterial());m.visible=false;scene.add(m);pool.push(m)}
- [[24,8],[72,8],[145,8],[194,8],[24,MH-9],[72,MH-9],[145,MH-9],[194,MH-9]].forEach(([i,j])=>{const m=new T.Mesh(new T.BoxGeometry(.7,.45,.5),new T.MeshLambertMaterial({map:woodSide})),c=new T.Mesh(new T.BoxGeometry(.5,.1,.1),new T.MeshBasicMaterial({color:0xddaa55}));c.position.set(0,.26,0);m.add(c);const p=TR.reduce((a,b)=>Math.hypot(b[0]-(i+.5)*CS,b[1]-(j+.5)*CS)<Math.hypot(a[0]-(i+.5)*CS,a[1]-(j+.5)*CS)?b:a);m.position.set(p[0],hgt(p[0],p[1])+.25,p[1]);m.userData={t:0};scene.add(m);crates.push(m)});
+ [[22,8],[52,8],[108,8],[138,8],[22,MH-9],[52,MH-9],[108,MH-9],[138,MH-9]].forEach(([i,j])=>{const m=new T.Mesh(new T.BoxGeometry(.7,.45,.5),new T.MeshLambertMaterial({map:woodSide})),c=new T.Mesh(new T.BoxGeometry(.5,.1,.1),new T.MeshBasicMaterial({color:0xddaa55}));c.position.set(0,.26,0);m.add(c);const p=TR.reduce((a,b)=>Math.hypot(b[0]-(i+.5)*CS,b[1]-(j+.5)*CS)<Math.hypot(a[0]-(i+.5)*CS,a[1]-(j+.5)*CS)?b:a);m.position.set(p[0],hgt(p[0],p[1])+.25,p[1]);m.userData={t:0};scene.add(m);crates.push(m)});
  window.fl=new T.Mesh(new T.PlaneGeometry(.35,.35),new T.MeshBasicMaterial({color:0xffcc44,transparent:true,blending:T.AdditiveBlending,side:T.DoubleSide,depthWrite:false}));fl.visible=false;scene.add(fl);
  window.fl2=new T.PointLight(0xffaa44,2,9);scene.add(fl2);fl2.visible=false;window.lt=new T.PointLight(0xffffff,0,60);scene.add(lt);
 }
@@ -452,12 +384,23 @@ function makeMortarModel(data){const root=new T.Group(),bones=new Map(),tw=data.
  root.scale.setScalar(1/16);root.userData.bones=bones;const shell=bones.get('shell');if(shell){shell.scale.setScalar(0);root.userData.shellBase={position:shell.position.clone(),scale:shell.scale.clone()}}return root;
 }
 function mortarAudioPlay(kind){const src=kind==='fire'?'models/mortar_fire.ogg':kind==='distant'?'models/mortar_distant.ogg':'models/mortar_load.ogg';try{const a=new Audio(src);a.volume=kind==='fire'?.72:kind==='distant'?.62:.48;a.play().catch(()=>{})}catch(_){} }
-function mortarData(m){return{id:m.id,ownerId:m.ownerId,team:m.team,x:m.x,y:m.y,z:m.z,yaw:m.yaw,elevation:m.elevation,ammo:m.ammo,reloadUntil:m.reloadUntil||0,readyAt:m.readyAt||0}}
+function mortarData(m){return{id:m.id,ownerId:m.ownerId,team:m.team,x:m.x,y:m.y,z:m.z,yaw:m.yaw,elevation:m.elevation,ammo:m.ammo,reloadUntil:m.reloadUntil||0,readyAt:m.readyAt||0,spawn:!!m.spawn}}
 function ensureMortarVisual(m){if(m.root||m.visualBuilding||!scene)return;m.visualBuilding=true;loadMortarModel().then(data=>{if(!mortars.includes(m))return;const root=makeMortarModel(data),bones=root.userData.bones;scene.add(root);m.root=root;m.bones=bones;syncMortarVisual(m)}).catch(()=>{m.visualFailed=true}).finally(()=>m.visualBuilding=false)}
 function syncMortarVisual(m){if(!m)return;if(!m.root){ensureMortarVisual(m);return}m.root.position.set(m.x,m.y,m.z);m.root.rotation.y=Math.PI+m.yaw;const barrel=m.bones&&m.bones.get('bone2');if(barrel){const kick=m.fireElapsed>=0&&m.fireElapsed<.22?Math.sin(m.fireElapsed/.22*Math.PI)*-.055:0;barrel.rotation.x=Math.PI/2-m.elevation+kick}const shell=m.bones&&m.bones.get('shell');if(shell){const e=m.fireElapsed,base=m.root.userData.shellBase;if(e<0){shell.scale.setScalar(0);if(base)shell.position.copy(base.position)}else if(e<.1667){shell.scale.setScalar(0);if(base)shell.position.copy(base.position)}else{const t=Math.max(0,Math.min(1,(e-.375)/.5)),pulse=e<.2917?(e-.1667)/(.2917-.1667):e<.375?1-(e-.2917)/(.375-.2917)*.2:1;shell.scale.setScalar(Math.max(.0,Math.min(1,pulse)));if(base){shell.position.copy(base.position);shell.position.y-=20*t}if(e>.88)shell.scale.setScalar(0)}}}
-function createMortar(info){let m=mortars.find(x=>x.id===info.id);if(m){Object.assign(m,info);syncMortarVisual(m);return m}m={id:info.id,ownerId:info.ownerId,team:info.team||'A',x:info.x,y:info.y,z:info.z,yaw:info.yaw||0,elevation:info.elevation??.78,ammo:info.ammo??5,reloadUntil:info.reloadUntil||0,readyAt:info.readyAt||0,fireElapsed:-1,root:null,bones:null};mortars.push(m);ensureMortarVisual(m);return m}
+function createMortar(info){let m=mortars.find(x=>x.id===info.id);if(m){Object.assign(m,info);m.spawn=!!info.spawn;syncMortarVisual(m);return m}m={id:info.id,ownerId:info.ownerId,team:info.team||'A',x:info.x,y:info.y,z:info.z,yaw:info.yaw||0,elevation:info.elevation??.78,ammo:info.ammo??5,reloadUntil:info.reloadUntil||0,readyAt:info.readyAt||0,fireElapsed:-1,spawn:!!info.spawn,root:null,bones:null};mortars.push(m);ensureMortarVisual(m);return m}
 function clearMortarSystems(){for(const m of mortars)if(m.root){scene.remove(m.root);m.root.traverse(o=>{if(o.geometry)o.geometry.dispose()})}mortars.length=0;for(const s of mortarShells)if(s.mesh){scene.remove(s.mesh);s.mesh.geometry.dispose();s.mesh.material.dispose()}mortarShells.length=0;Pl.mortarOperatingId=null;$('#mortarPanel').hidden=true;$('#bT').classList.remove('a')}
 function mortarById(id){return mortars.find(m=>m.id===id)||null}
+function setupSpawnMortars(){
+ // Uma peça em cada base de surgimento; ficam disponíveis para todos os aliados daquela equipe.
+ for(const team of ['A','B']){
+  const base=basePoint(team),dir=team==='A'?1:-1,yaw=team==='A'?-Math.PI/2:Math.PI/2;
+  const candidates=[[base[0]+dir*4,base[1]+3],[base[0]+dir*4,base[1]-3],[base[0]+dir*3,base[1]+5],[base[0]+dir*3,base[1]-5]];
+  let chosen=null;
+  for(const [x,z] of candidates){const y=groundForFootprint(x,z,.55);if(validMortarPlacement(x,z,y)){chosen={x,z,y};break}}
+  if(!chosen){const x=Math.max(4,Math.min(MW-5,base[0]+dir*2.5)),z=base[1],y=groundForFootprint(x,z,.55);chosen={x,z,y}}
+  createMortar({id:'spawn-mortar-'+team,ownerId:'spawn-mortar-'+team,team,x:chosen.x,y:chosen.y,z:chosen.z,yaw,elevation:.52,ammo:5,reloadUntil:0,readyAt:0,spawn:true});
+ }
+}
 function mortarOwnerExists(ownerId){return mortars.some(m=>m.ownerId===ownerId)}
 function mortarPlacementPoint(x,z,yaw){const px=x-Math.sin(yaw)*2.1,pz=z-Math.cos(yaw)*2.1;return{ x:px,z:pz,y:groundForFootprint(px,pz,.55) }}
 function validMortarPlacement(x,z,y){const i=Math.floor(x),j=Math.floor(z);if(!inWorld(i,j)||i<3||j<3||i>MW-4||j>MH-4)return false;const heights=[];for(const [dx,dz]of [[0,0],[-.45,0],[.45,0],[0,-.45],[0,.45]])heights.push(hgt(x+dx,z+dz));if(Math.max(...heights)-Math.min(...heights)>.8)return false;for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)for(let k=Math.floor(y);k<=Math.floor(y)+2;k++)if(staticProps.has(key3(i+dx,j+dz,k)))return false;return true}
@@ -478,7 +421,74 @@ function hostHandleMortarAim(fromId,packet){if(!NET.started||NET.role!=='host')r
 function hostHandleMortarReload(fromId,packet){if(!NET.started||NET.role!=='host')return;const m=mortarById(packet.id),a=hostMortarActor(fromId);if(!m||!a||a.dead||a.team!==m.team||Math.hypot(a.x-m.x,a.z-m.z)>4.8||m.ammo>0||m.reloadUntil>Date.now())return;m.reloadUntil=Date.now()+4200;mortarAudioPlay('load');netBroadcast({t:'mortarReload',id:m.id,reloadUntil:m.reloadUntil})}
 function applyMortarSnapshot(list){if(!Array.isArray(list))return;const ids=new Set();for(const d of list){if(!d||!d.id)continue;ids.add(d.id);const m=createMortar(d);if(Pl.mortarOperatingId===m.id)updateMortarPanel()}for(const m of [...mortars])if(!ids.has(m.id)){if(m.root){scene.remove(m.root);m.root.traverse(o=>{if(o.geometry)o.geometry.dispose()})}mortars.splice(mortars.indexOf(m),1)}}
 function mortarImpactVisual(p){mortarAudioPlay('distant');burst(p,0xffa34d,30,11,.12);smoke(p,20,3.6,0x514b42);for(let i=0;i<14;i++)spawn(p,rv(9).add(V(0,4,0)),0x5b4a33,.9+Math.random()*.8,.15,12,.25);if(lt){lt.position.copy(p);lt.color.set(0xffa65a);lt.intensity=4.5;lt.userData.t=.18}}
+function mortarAimAtEnemyBase(m,team){
+ const target=basePoint(team==='A'?'B':'A'),dx=target[0]-m.x,dz=target[1]-m.z,range=Math.max(1,Math.hypot(dx,dz));
+ const elevation=.52,gravity=18,cos=Math.cos(elevation),effectiveRange=Math.max(1,range-.75),startY=m.y+1.55+.75*Math.sin(elevation),dy=hgt(target[0],target[1])-startY,denom=2*cos*cos*(effectiveRange*Math.tan(elevation)-dy),speed=Math.max(34,Math.min(60,Math.sqrt(denom>0?gravity*effectiveRange*effectiveRange/denom:3600)));
+ m.yaw=Math.atan2(-dx,-dz);m.elevation=elevation;syncMortarVisual(m);
+ return{target,range,speed,elevation,yaw:m.yaw};
+}
+function launchBotMortarRound(m){
+ if(!m||m.ammo<=0||Date.now()<(m.readyAt||0)||m.reloadUntil>Date.now())return false;
+ const aim=mortarAimAtEnemyBase(m,m.team),el=aim.elevation,yaw=aim.yaw;
+ const dir=V(-Math.sin(yaw)*Math.cos(el),Math.sin(el),-Math.cos(yaw)*Math.cos(el)).normalize();
+ const p=V(m.x,m.y+1.55,m.z).addScaledVector(dir,.75),v=dir.clone().multiplyScalar(aim.speed);
+ m.ammo--;m.readyAt=Date.now()+1900;m.fireElapsed=0;syncMortarVisual(m);spawnMortarShell(p,v,m.team,false);mortarAudioPlay('fire');
+ if(NET.started&&NET.role==='host')netBroadcast({t:'mortarLaunch',id:m.id,ownerId:m.ownerId,team:m.team,p:{x:p.x,y:p.y,z:p.z},v:{x:v.x,y:v.y,z:v.z},ammo:m.ammo});
+ return true;
+}
+function updateBotMortarAI(){
+ if(!run||MATCH.ended||(NET.started&&NET.role!=='host'))return;
+ const elapsed=300-MATCH.time;
+ for(const team of ['A','B']){
+  if(elapsed+1e-3<BOT_MORTAR_AI.nextAt[team])continue;
+  const mortar=mortarById('spawn-mortar-'+team);if(!mortar||bots.some(b=>!b.dead&&b.team===team&&b.mortarMission))continue;
+  const candidates=bots.filter(b=>!b.dead&&b.team===team&&!b.mortarMission&&(!b.action||b.action==='')&&b.ammo>0).sort((a,b)=>Math.hypot(a.x-mortar.x,a.z-mortar.z)-Math.hypot(b.x-mortar.x,b.z-mortar.z));
+  let operator=candidates.find(b=>b!==BOT_MORTAR_AI.lastOperator[team])||candidates[0];
+  if(!operator)continue;
+  BOT_MORTAR_AI.lastOperator[team]=operator;
+  operator.mortarMission={mortarId:mortar.id,stage:'approach',shotsLeft:BOT_MORTAR_AI.shotsPerVisit,pathTimer:0,nextShotAt:0,timer:0};
+  BOT_MORTAR_AI.nextAt[team]+=BOT_MORTAR_AI.interval;
+  feed('Lado '+team+': um soldado está operando o morteiro da base.');
+ }
+}
+function updateBotMortarMission(b,dt){
+ const mission=b.mortarMission,m=mortarById(mission&&mission.mortarId);if(!mission||!m){b.mortarMission=null;if(b.weaponMount)b.weaponMount.visible=true;return false;}
+ const backX=m.x+Math.sin(m.yaw)*1.35,backZ=m.z+Math.cos(m.yaw)*1.35;let moving=0;
+ if(mission.stage==='approach'){
+  const d=Math.hypot(backX-b.x,backZ-b.z);
+  if(d>1.05){mission.pathTimer-=dt;if(mission.pathTimer<=0||!b.wp||!b.wp.length){b.wp=path(b.x,b.z,backX,backZ);mission.pathTimer=.9}const wp=b.wp&&b.wp[0]||[backX,backZ];if(Math.hypot(wp[0]-b.x,wp[1]-b.z)<.72)b.wp.shift();else moving=botMoveToward(b,wp[0],wp[1],dt,3.0)}
+  else{mission.stage='operate';mission.timer=1.35;b.wp=[];b.action='mortar';if(b.weaponMount)b.weaponMount.visible=false;}
+ }else{
+  b.yaw=Math.atan2(m.x-b.x,m.z-b.z);
+  if(mission.stage==='operate'){
+   if(b.weaponMount)b.weaponMount.visible=false;
+   mission.timer-=dt;if(mission.timer<=0){const aim=mortarAimAtEnemyBase(m,b.team);mission.stage='fire';mission.nextShotAt=Date.now()+500;mission.target=aim.target;}
+  }else if(mission.stage==='fire'){
+   if(b.weaponMount)b.weaponMount.visible=false;
+   if(m.ammo<=0){m.reloadUntil=Date.now()+4200;mortarAudioPlay('load');mission.stage='reload';mission.timer=4.25;}
+   else if(Date.now()>=mission.nextShotAt&&launchBotMortarRound(m)){
+    mission.shotsLeft--;mission.nextShotAt=Date.now()+3100;
+    if(mission.shotsLeft<=0){mission.stage='withdraw';mission.timer=1.35;}
+   }
+  }else if(mission.stage==='reload'){
+   if(b.weaponMount)b.weaponMount.visible=false;
+   mission.timer-=dt;if(mission.timer<=0){mission.stage='fire';mission.nextShotAt=Date.now()+500;}
+  }else if(mission.stage==='withdraw'){
+   mission.timer-=dt;if(mission.timer<=0){b.mortarMission=null;b.action='';b.wp=[];b.inspectCooldown=12;if(b.weaponMount)b.weaponMount.visible=true;return false;}
+  }
+ }
+ // Pose de operador: soldado fica atrás da peça, inclina o tronco e usa as duas mãos nos controles.
+ if(b.weaponMount)b.weaponMount.visible=mission.stage==='approach';
+ b.t+=dt*(moving?8.5:1.6);const phase=b.t,bob=(.012+Math.abs(Math.cos(phase*2))*.025)*(moving?1:0)+Math.sin(bt*1.7+b.t)*.006;
+ b.g.position.set(b.x,b.y,b.z);b.g.rotation.y=b.yaw;b.g.p.rl.rotation.x=moving?Math.sin(phase)*.5:.52;b.g.p.ll.rotation.x=moving?-Math.sin(phase)*.5:.52;
+ b.g.p.body.position.y=12*PX+bob;b.g.p.body.rotation.x=mission.stage==='approach'?.04:-.14;b.g.p.head.rotation.x=.08;
+ if(mission.stage!=='approach'){
+  botSetArmToward(b.g.p.ra,V(-.12,1.02,.52));botSetArmToward(b.g.p.la,V(.12,1.02,.52));
+ }else if(b.weaponMount){botPoseWeaponArms(b)}
+ grav(b,dt);return true;
+}
 function updateMortarSystems(dt){
+ updateBotMortarAI();
  for(const m of mortars){if(m.fireElapsed>=0){m.fireElapsed+=dt;if(m.fireElapsed>1.5)m.fireElapsed=-1}if(m.reloadUntil&&Date.now()>=m.reloadUntil){m.ammo=5;m.reloadUntil=0}syncMortarVisual(m)}
  for(let i=mortarShells.length-1;i>=0;i--){const sh=mortarShells[i];sh.life-=dt;sh.v.y-=18*dt;sh.p.addScaledVector(sh.v,dt);sh.mesh.position.copy(sh.p);sh.mesh.quaternion.setFromUnitVectors(V(0,1,0),sh.v.clone().normalize());const ix=Math.floor(sh.p.x),iz=Math.floor(sh.p.z),ik=Math.floor(sh.p.y),outside=!inWorld(ix,iz),ground=outside?BASE_Y:hgt(sh.p.x,sh.p.z),hitTerrain=sh.p.y<=ground+.08,hitProp=!outside&&ik>=HEIGHTS[iz][ix]&&staticProps.has(key3(ix,iz,ik));
   if(hitTerrain||hitProp||outside||sh.life<=0){const p=V(Math.max(0,Math.min(MW-1,sh.p.x)),Math.max(0,sh.p.y),Math.max(0,Math.min(MH-1,sh.p.z)));scene.remove(sh.mesh);sh.mesh.geometry.dispose();sh.mesh.material.dispose();mortarShells.splice(i,1);if(!sh.cosmetic){mortarAudioPlay('distant');explode(p,8.5,138,sh.team);if(NET.started&&NET.role==='host')netBroadcast({t:'mortarImpact',p:{x:p.x,y:p.y,z:p.z},team:sh.team})} }
@@ -659,7 +669,7 @@ function respawnBot(b){
  if(b.carriedFlag)dropFlag(b);
  const p=spawnPos([Pl,...bots.filter(x=>x!==b&&!x.dead)],b.team==='B');b.x=p[0];b.z=p[1];b.y=hgt(b.x,b.z);b.vy=0;b.hp=100;b.dead=false;b.rt=0;b.g.position.set(b.x,b.y,b.z);b.g.rotation.set(0,0,0);b.g.visible=true;
  b.wp=[];b.pathGoalX=NaN;b.pathGoalZ=NaN;b.pathT=0;b.pt=0;b.alert=0;b.target=null;b.thinkT=.15+Math.random()*.35;b.fireT=.3+Math.random()*.8;b.grenades=1;b.grenadeT=28+Math.random()*18;b.stun=0;b.kx=b.kz=0;b.carriedFlag=null;
- b.action='';b.actionTimer=0;b.pendingBolt=false;b.reloadPhase='';b.reloadTimer=0;b.reloadStartDuration=0;b.reloadRetreatTimer=0;b.inspectCooldown=20+Math.random()*24;
+ b.mortarMission=null;if(b.weaponMount)b.weaponMount.visible=true;b.action='';b.actionTimer=0;b.pendingBolt=false;b.reloadPhase='';b.reloadTimer=0;b.reloadStartDuration=0;b.reloadRetreatTimer=0;b.inspectCooldown=20+Math.random()*24;
  b.ammo=b.st.mag;b.reserve=b.st.mag*4;b.weaponKick=0;b.botFlashT=0;
  if(b.weaponRig){b.weaponRig.cur=null;b.weaponRig.update(0)}
  if(b.weaponMount){b.weaponMount.rotation.set(0,0,0);if(b.weaponRig){b.weaponMount.position.set(0,1.34,.17);botAlignDetailedWeapon(b)}else if(b.weaponProxy){b.weaponMount.position.set(0,1.34,.17);botAlignProxyWeapon(b,b.weaponProxy)}}
@@ -677,6 +687,7 @@ function updateBot(b,dt){
  updateBotWeaponLOD(b,dt);botUpdateWeaponAction(b,dt);b.stun-=dt;b.fireT-=dt;b.grenadeT-=dt;b.thinkT-=dt;b.inspectCooldown=Math.max(0,(b.inspectCooldown||0)-dt);if(b.action==='reload')b.reloadRetreatTimer=Math.max(0,(b.reloadRetreatTimer||0)-dt);let mvs=0;
  const near=b.thinkT<=0;if(near){b.thinkT=.30+Math.min(.72,bots.length*.0035)+Math.random()*.18;const found=closestEnemy(b);if(found){b.target=found.actor;b.lastX=found.actor.x;b.lastZ=found.actor.z;b.alert=4.2}else if(b.alert>0){b.alert-=.3}else b.target=null}
  if(b.kx||b.kz){moveE(b,b.kx,b.kz,.30);b.kx*=.75;b.kz*=.75}
+ if(b.mortarMission&&updateBotMortarMission(b,dt))return;
  const target=b.target&&!b.target.dead&&b.target.team!==b.team?b.target:null,dist=target?Math.hypot(target.x-b.x,target.z-b.z):Infinity,visible=!!(target&&dist<54&&los(b,target));
  if(b.ammo<=0&&b.reserve>0&&b.action!=='reload')botBeginReload(b);
  else if(b.reserve>0&&b.action!=='reload'&&b.ammo<=Math.max(1,Math.ceil(b.st.mag*.22))&&(!visible||dist>24)&&Math.random()<dt*.22)botBeginReload(b);
@@ -709,7 +720,7 @@ function clearRoundEffects(){for(const b of bul){scene.remove(b.m);b.m.geometry.
 function respawnPlayer(){if(!Pl.dead||MATCH.ended)return;if(NET.started&&NET.role==='client'){if(NET.pendingRespawn)return;NET.pendingRespawn=true;$('#bDeathRespawn').disabled=true;$('#bDeathRespawn').textContent='SOLICITANDO...';netSendHost({t:'respawnRequest'});return}
  resetHeldInputs();menu.hidden=true;ui.hidden=false;run=true;const avoid=[...bots.filter(b=>!b.dead),...([...NET.remotePlayers.values()].filter(r=>!r.dead))],p=spawnPos(avoid,Pl.team==='B');Object.assign(Pl,{x:p[0],z:p[1],y:hgt(p[0],p[1]),vy:0,hp:100,ar:50,gr:2,st:100,dead:false,rt:0,on:true,carriedFlag:null,yaw:0,pitch:0,rec:0,shake:0,eye:1.62,eyeCrouch:false,leanV:0,leanSh:0,act:null,fcd:0,dryT:0,burst:0});
  WS.forEach(w=>{if(w){w.a=w.st.mag;w.r=w.st.mag*4;w.mode=0;w.zi=0;w.sp=0}});resetWeaponPose();setW(0,1,true);if(cam){cam.position.set(Pl.x,Pl.y+Pl.eye,Pl.z);cam.rotation.set(0,0,0);cam.fov=75;cam.updateProjectionMatrix()}camBob=0;punch=bloom=sup=0;$('#deathScreen').hidden=true;$('#deathActions').hidden=true;$('#bDeathRespawn').disabled=false;$('#bDeathRespawn').textContent='VOLTAR AO COMBATE';if(NET.started&&NET.role==='host')netBroadcast({t:'respawn',id:NET.localId,state:{x:Pl.x,y:Pl.y,z:Pl.z}});feed('Você voltou ao combate · Lado '+Pl.team);}
-function resetMatch(silentWeapons=false){matchEpoch++;MATCH.score.A=MATCH.score.B=0;MATCH.caps.A=MATCH.caps.B=0;MATCH.time=300;MATCH.ended=false;Pl.team=NET.enabled?NET.team:'A';clearMortarSystems();Pl.mortarKit=1;Pl.mortarOperatingId=null;Pl.k=Pl.d=0;Pl.hp=100;Pl.ar=50;Pl.gr=2;Pl.st=100;Pl.dead=false;Pl.rt=0;Pl.vy=0;Pl.on=true;Pl.carriedFlag=null;Pl.yaw=0;Pl.pitch=0;Pl.rec=0;Pl.shake=0;Pl.eye=1.62;Pl.eyeCrouch=false;Pl.leanV=Pl.leanSh=0;Pl.act=null;Pl.fcd=0;Pl.dryT=0;resetHeldInputs();clearRoundEffects();punch=bloom=sup=camBob=0;const p=spawnPos([...bots,...NET.remotePlayers.values()].filter(a=>!a.dead),Pl.team==='B');Pl.x=p[0];Pl.z=p[1];Pl.y=hgt(Pl.x,Pl.z);WS.forEach(w=>{if(w){w.a=w.st.mag;w.r=w.st.mag*4;w.mode=0;w.zi=0}});if(!NET.started)bots.forEach(respawnBot);resetFlags();resetWeaponPose();setW(0,1,silentWeapons);if(cam){cam.fov=75;cam.updateProjectionMatrix()}$('#deathScreen').hidden=true;$('#deathActions').hidden=true;$('#roundEnd').hidden=true;feed(cfg.mode==='ctf'?'Lado '+Pl.team+': capture a bandeira inimiga e retorne à sua base.':'Você está no Lado '+Pl.team+'. Elimine o time adversário.')}
+function resetMatch(silentWeapons=false){matchEpoch++;MATCH.score.A=MATCH.score.B=0;MATCH.caps.A=MATCH.caps.B=0;MATCH.time=300;MATCH.ended=false;BOT_MORTAR_AI.nextAt.A=120;BOT_MORTAR_AI.nextAt.B=120;BOT_MORTAR_AI.lastOperator={A:null,B:null};Pl.team=NET.enabled?NET.team:'A';clearMortarSystems();if(!NET.started||NET.role==='host')setupSpawnMortars();Pl.mortarKit=1;Pl.mortarOperatingId=null;Pl.k=Pl.d=0;Pl.hp=100;Pl.ar=50;Pl.gr=2;Pl.st=100;Pl.dead=false;Pl.rt=0;Pl.vy=0;Pl.on=true;Pl.carriedFlag=null;Pl.yaw=0;Pl.pitch=0;Pl.rec=0;Pl.shake=0;Pl.eye=1.62;Pl.eyeCrouch=false;Pl.leanV=Pl.leanSh=0;Pl.act=null;Pl.fcd=0;Pl.dryT=0;resetHeldInputs();clearRoundEffects();punch=bloom=sup=camBob=0;const p=spawnPos([...bots,...NET.remotePlayers.values()].filter(a=>!a.dead),Pl.team==='B');Pl.x=p[0];Pl.z=p[1];Pl.y=hgt(Pl.x,Pl.z);WS.forEach(w=>{if(w){w.a=w.st.mag;w.r=w.st.mag*4;w.mode=0;w.zi=0}});if(!NET.started)bots.forEach(respawnBot);resetFlags();resetWeaponPose();setW(0,1,silentWeapons);if(cam){cam.fov=75;cam.updateProjectionMatrix()}$('#deathScreen').hidden=true;$('#deathActions').hidden=true;$('#roundEnd').hidden=true;feed(cfg.mode==='ctf'?'Lado '+Pl.team+': capture a bandeira inimiga e retorne à sua base.':'Você está no Lado '+Pl.team+'. Elimine o time adversário.')}
 async function beginMatch(){cfg.bots=clampBots(cfg.bots);if(bots.length!==cfg.bots)await makeBots();const silentWeapons=silentNextStart;silentNextStart=false;resetMatch(silentWeapons);menu.hidden=true;ui.hidden=false;placeScreenToggle('game');syncScreenBtn();run=true;clock.getDelta();}
 function updateWeather(dt){if(!weatherLines||!weatherOffsets||!weatherY)return;const a=weatherLines.geometry.attributes.position.array;for(let i=0;i<weatherY.length;i++){weatherY[i]-=dt*8.5;if(weatherY[i]<.8)weatherY[i]=9+Math.random()*7;const k=i*6,x=Pl.x+weatherOffsets[i*2],z=Pl.z+weatherOffsets[i*2+1],y=Pl.y+weatherY[i];a[k]=x;a[k+1]=y;a[k+2]=z;a[k+3]=x+.035;a[k+4]=y+.16;a[k+5]=z+.035}weatherLines.geometry.attributes.position.needsUpdate=true}
 function update(dt){Pl.fcd-=dt;Pl.dryT=(Pl.dryT||0)-dt;bt+=dt;const w=G();if(firing&&w&&w.st.modes[w.mode%w.st.modes.length]==='auto')fire();if(firing&&w&&w.st.modes[w.mode%w.st.modes.length]==='burst'&&Pl.burst>0)fire();if(Pl.act&&Pl.act.n==='rm'&&firing)Pl.act.stop=1;

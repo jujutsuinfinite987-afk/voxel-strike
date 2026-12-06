@@ -1,11 +1,10 @@
-VOXEL STRIKE — MORTEIRO + EXPANSÃO DE MAPA
+VOXEL STRIKE — MORTEIRO DE APOIO (MAPA CLÁSSICO)
 
-- Sistema de artilharia automática removido; não há mais bombardeios aleatórios durante a partida.
-- Morteiro portado do Superb Warfare 0.8.9.2: geometria Bedrock 3D e textura originais, áudio de disparo/recarga/impacto e animação de elevação/disparo.
-- Colocação de uma peça por jogador por rodada; pode ser usada pelo próprio jogador ou por aliados próximos.
-- Cinco projéteis por carga, recarga após esvaziar, ajuste de azimute e elevação, trajetória balística e explosão com dano de área.
-- No multiplayer, host arbitra posicionamento, mira, recarga, disparo e impacto; os clientes recebem a peça, os projéteis e os efeitos.
-- Mundo expandido para 220 x 150 blocos, com cinco morros, trilhas em espiral, postos no alto, seis casas, bases A/B, bunker central, guaritas, barricadas, trincheiras e novas áreas de cobertura.
-- Navegação dos bots ampliada para permitir uso dos setores elevados até 7 blocos de altura.
-
-O modelo, a textura e os sons portados estão em models/. A origem e licença GPL-3.0 estão documentadas em models/ATRIBUICAO-MORTEIRO.txt e models/GPL-3.0.txt.
+- Sistema de artilharia automática aleatória removido.
+- Morteiro portado do Superb Warfare: geometria Bedrock 3D, textura, animação e sons originais.
+- Uma peça fixa disponível em cada base de surgimento (Lado A e Lado B).
+- Jogadores podem operar o morteiro da própria equipe; continuam podendo posicionar seu morteiro pessoal.
+- NPCs de cada lado operam a peça da base a cada 120 segundos, apontam para a base adversária e disparam uma salva de três projéteis em arco.
+- O operador caminha até a peça, fica atrás dela, baixa a arma, assume pose de operação e retorna ao combate ao terminar.
+- O mapa foi restaurado à versão clássica anterior à expansão: 160 x 108 blocos.
+- Preservados os créditos e a GPL-3.0 em models/ATRIBUICAO-MORTEIRO.txt e models/GPL-3.0.txt.

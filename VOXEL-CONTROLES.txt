@@ -26,3 +26,7 @@ MORTEIRO DE APOIO
 - Celular: toque em MORTEIRO para posicionar/operar. Use GIRAR para ajustar a direção, ELEVAR para ajustar o ângulo, DISPARAR para lançar e RECARREGAR após gastar os cinco projéteis.
 - Cada jogador coloca uma peça por rodada. A peça permanece no mapa após a morte e pode ser reutilizada por um aliado próximo.
 - A artilharia automática foi removida; não existem bombardeios aleatórios.
+
+MORTEIROS FIXOS DAS BASES
+- Existe um morteiro fixo no spawn de cada equipe. Use o botão MORTEIRO perto da peça aliada para operar.
+- Os NPCs também usam os morteiros: em ciclos de 2 minutos, um soldado de cada lado vai até a peça e dispara na base adversária.
