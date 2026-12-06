@@ -365,6 +365,9 @@ function makeGrenadeView(sk){if(!holder)return;if(grenadeView)holder.remove(gren
 function throwGrenade(team,from,dir,spd,ownerId=null,cosmetic=false){const m=makeGrenadeModel(.82);if(m.userData.pin)m.userData.pin.visible=false;if(m.userData.lever)m.userData.lever.rotation.z=-.9;scene.add(m);gren.push({m,p:from.clone(),v:dir.clone().multiplyScalar(spd),t:2.4,team,ownerId,cosmetic});m.position.copy(from)}
 function grenade(){if(Pl.gr<=0||Pl.dead||!run||Pl.act||!grenadeView)return;aimOn=false;firing=false;Pl.burst=0;const pin=grenadeView.model.userData.pin,lever=grenadeView.model.userData.lever;if(pin){pin.visible=true;pin.position.set(0,0,0);pin.rotation.set(0,0,0)}if(lever)lever.rotation.set(0,0,0);grenadeView.left.visible=true;Pl.act={n:'grenade',w:G(),t:0,d:1.22,thrown:false};if(NET.started&&NET.role==='client')netSendHost({t:'state',state:localNetState()});tone(260,.07,.11,'triangle')}
 /* ========== MORTEIRO PORTADO DO SUPERB WARFARE (modelo Bedrock + GPL-3.0) ========== */
+// O modelo Bedrock usa 16 unidades por bloco. Esta escala mantém a proporção original do mod.
+const MORTAR_MODEL_SCALE=1/16;
+const MORTAR_GROUND_OFFSET=.05293*MORTAR_MODEL_SCALE;
 function mortarTexInfo(face,tw,th){if(!face||!face.uv||!face.uv_size)return null;return{u:+face.uv[0]||0,v:+face.uv[1]||0,uw:+face.uv_size[0]||0,vh:+face.uv_size[1]||0,tw,th}}
 function mortarCubeGeometry(cube,tw,th){
  const sx=Math.max(.001,(cube.size[0]+(cube.inflate||0)*2)),sy=Math.max(.001,(cube.size[1]+(cube.inflate||0)*2)),sz=Math.max(.001,(cube.size[2]+(cube.inflate||0)*2));
@@ -382,12 +385,19 @@ async function loadMortarModel(){
   return{model,material};})().catch(err=>{mortarModelPromise=null;console.warn('Modelo do morteiro:',err);throw err});return mortarModelPromise;
 }
 function makeMortarModel(data){const root=new T.Group(),bones=new Map(),tw=data.model.description.texture_width||64,th=data.model.description.texture_height||64;
- for(const def of data.model.bones||[]){const group=new T.Group();group.name=def.name;const pivot=def.pivot||[0,0,0],parentDef=(data.model.bones||[]).find(b=>b.name===def.parent),parentPivot=parentDef?.pivot||[0,0,0];group.position.set(pivot[0]-parentPivot[0],pivot[1]-parentPivot[1],pivot[2]-parentPivot[2]);if(def.rotation)group.rotation.set(def.rotation[0]*D2R,def.rotation[1]*D2R,def.rotation[2]*D2R,'ZYX');bones.set(def.name,group);const parent=def.parent&&bones.get(def.parent);(parent||root).add(group);
-  for(const cube of def.cubes||[]){const geo=mortarCubeGeometry(cube,tw,th),mesh=new T.Mesh(geo,data.material);mesh.castShadow=false;mesh.receiveShadow=false;const origin=cube.origin,size=cube.size,cp=cube.pivot||pivot;
-   if(cube.pivot||cube.rotation){const cg=new T.Group();cg.position.set(cp[0]-pivot[0],cp[1]-pivot[1],cp[2]-pivot[2]);if(cube.rotation)cg.rotation.set(cube.rotation[0]*D2R,cube.rotation[1]*D2R,cube.rotation[2]*D2R,'ZYX');mesh.position.set(origin[0]+size[0]/2-cp[0],origin[1]+size[1]/2-cp[1],origin[2]+size[2]/2-cp[2]);cg.add(mesh);group.add(cg)}else{mesh.position.set(origin[0]+size[0]/2-pivot[0],origin[1]+size[1]/2-pivot[1],origin[2]+size[2]/2-pivot[2]);group.add(mesh)}
+ for(const def of data.model.bones||[]){const group=new T.Group();group.name=def.name;const pivot=def.pivot||[0,0,0],parentDef=(data.model.bones||[]).find(b=>b.name===def.parent),parentPivot=parentDef?.pivot||[0,0,0];group.position.set(pivot[0]-parentPivot[0],pivot[1]-parentPivot[1],pivot[2]-parentPivot[2]);if(def.rotation)group.rotation.set(def.rotation[0]*D2R,def.rotation[1]*D2R,def.rotation[2]*D2R,'XYZ');group.userData.restRotation=group.rotation.clone();bones.set(def.name,group);const parent=def.parent&&bones.get(def.parent);(parent||root).add(group);
+  for(const cube of def.cubes||[]){const geo=mortarCubeGeometry(cube,tw,th),mesh=new T.Mesh(geo,data.material);mesh.castShadow=false;mesh.receiveShadow=false;mesh.frustumCulled=false;const origin=cube.origin,size=cube.size,cp=cube.pivot||pivot;
+   if(cube.pivot||cube.rotation){const cg=new T.Group();cg.position.set(cp[0]-pivot[0],cp[1]-pivot[1],cp[2]-pivot[2]);if(cube.rotation)cg.rotation.set(cube.rotation[0]*D2R,cube.rotation[1]*D2R,cube.rotation[2]*D2R,'XYZ');mesh.position.set(origin[0]+size[0]/2-cp[0],origin[1]+size[1]/2-cp[1],origin[2]+size[2]/2-cp[2]);cg.add(mesh);group.add(cg)}else{mesh.position.set(origin[0]+size[0]/2-pivot[0],origin[1]+size[1]/2-pivot[1],origin[2]+size[2]/2-pivot[2]);group.add(mesh)}
   }
  }
- root.scale.setScalar(1/22);root.userData.bones=bones;root.userData.groundOffset=.05293/22;const shell=bones.get('shell');if(shell){shell.scale.setScalar(0);root.userData.shellBase={position:shell.position.clone(),scale:shell.scale.clone()}}return root;
+ // No recurso Bedrock, shell e paotong são irmãos. No jogo, o cartucho acompanha a elevação
+ // do tubo: reparentamos preservando a posição local, para a sequência de inserção não flutuar.
+ const shell=bones.get('shell'),barrel=bones.get('paotong'),frame=bones.get('bone2');
+ if(shell&&barrel&&frame&&shell.parent===frame){const local=shell.position.clone().sub(barrel.position);frame.remove(shell);barrel.add(shell);shell.position.copy(local)}
+ if(barrel){const muzzle=new T.Object3D();muzzle.name='mortar_muzzle_anchor';muzzle.position.set(0,4.85379,.685);barrel.add(muzzle);root.userData.muzzleAnchor=muzzle}
+ root.scale.setScalar(MORTAR_MODEL_SCALE);root.userData.bones=bones;root.userData.groundOffset=MORTAR_GROUND_OFFSET;
+ if(shell){shell.scale.setScalar(0);root.userData.shellBase={position:shell.position.clone(),scale:shell.scale.clone()}}
+ return root;
 }
 function mortarAudioPlay(kind){const src=kind==='fire'?'models/mortar_fire.ogg':kind==='distant'?'models/mortar_distant.ogg':'models/mortar_load.ogg';try{const a=new Audio(src);a.volume=kind==='fire'?.72:kind==='distant'?.62:.48;a.play().catch(()=>{})}catch(_){} }
 /* Partículas oficiais do Superb Warfare: atlases exp_cloud, custom_flare e fire_star.
@@ -551,7 +561,18 @@ function applyScorchSnapshot(list){
 
 function mortarData(m){return{id:m.id,ownerId:m.ownerId,team:m.team,x:m.x,y:m.y,z:m.z,yaw:m.yaw,elevation:m.elevation,ammo:m.ammo,reloadUntil:m.reloadUntil||0,readyAt:m.readyAt||0,fireElapsed:m.fireElapsed>=0?m.fireElapsed:-1,spawn:!!m.spawn}}
 function ensureMortarVisual(m){if(m.root||m.visualBuilding||!scene)return;m.visualBuilding=true;loadMortarModel().then(data=>{if(!mortars.includes(m))return;const root=makeMortarModel(data),bones=root.userData.bones;scene.add(root);m.root=root;m.bones=bones;syncMortarVisual(m)}).catch(()=>{m.visualFailed=true}).finally(()=>m.visualBuilding=false)}
-function syncMortarVisual(m){if(!m)return;if(!m.root){ensureMortarVisual(m);return}m.root.position.set(m.x,m.y,m.z);m.root.rotation.set(0,Math.PI,0);m.root.scale.setScalar(1/22);const azimuth=m.bones&&m.bones.get('move_paoguan');if(azimuth)azimuth.rotation.set(0,m.yaw,0);const barrel=m.bones&&m.bones.get('bone2');if(barrel){const kick=m.fireElapsed>=0&&m.fireElapsed<.22?Math.sin(m.fireElapsed/.22*Math.PI)*-.035:0;barrel.rotation.set(Math.PI/2-m.elevation+kick,0,0)}const shell=m.bones&&m.bones.get('shell');if(shell){const e=m.fireElapsed,base=m.root.userData.shellBase;if(e<0){shell.scale.setScalar(0);if(base)shell.position.copy(base.position)}else if(e<.1667){shell.scale.setScalar(0);if(base)shell.position.copy(base.position)}else{const t=Math.max(0,Math.min(1,(e-.375)/.5)),pulse=e<.2917?(e-.1667)/(.2917-.1667):e<.375?1-(e-.2917)/(.375-.2917)*.2:1;shell.scale.setScalar(Math.max(.0,Math.min(1,pulse)));if(base){shell.position.copy(base.position);shell.position.y-=20*t}if(e>.88)shell.scale.setScalar(0)}}}
+function syncMortarVisual(m){
+ if(!m)return;if(!m.root){ensureMortarVisual(m);return}
+ m.root.position.set(m.x,m.y,m.z);m.root.rotation.set(0,Math.PI,0);m.root.scale.setScalar(MORTAR_MODEL_SCALE);
+ // move_paoguan gira o conjunto superior em azimute; a base dizuo fica fixa no chão.
+ const azimuth=m.bones&&m.bones.get('move_paoguan');if(azimuth)azimuth.rotation.set(0,m.yaw,0);
+ // bone2 é o quadro estrutural que segura o berço e as pernas. Nunca o incline para mirar.
+ const frame=m.bones&&m.bones.get('bone2');if(frame&&frame.userData.restRotation)frame.rotation.copy(frame.userData.restRotation);
+ // Somente paotong (tubo) inclina. Assim o tripé, o berço e os apoios não se desmontam.
+ const barrel=m.bones&&m.bones.get('paotong');if(barrel){const kick=m.fireElapsed>=0&&m.fireElapsed<.22?Math.sin(m.fireElapsed/.22*Math.PI)*-.035:0;barrel.rotation.set(-m.elevation+kick,0,0)}
+ const shell=m.bones&&m.bones.get('shell');if(shell){const e=m.fireElapsed,base=m.root.userData.shellBase;if(e<0){shell.scale.setScalar(0);if(base)shell.position.copy(base.position)}else if(e<.1667){shell.scale.setScalar(0);if(base)shell.position.copy(base.position)}else{const t=Math.max(0,Math.min(1,(e-.375)/.5)),pulse=e<.2917?(e-.1667)/(.2917-.1667):e<.375?1-(e-.2917)/(.375-.2917)*.2:1;shell.scale.setScalar(Math.max(.0,Math.min(1,pulse)));if(base){shell.position.copy(base.position);shell.position.y-=20*t}if(e>.88)shell.scale.setScalar(0)}}
+ m.root.updateMatrixWorld(true);
+}
 function createMortar(info){
  let m=mortars.find(x=>x.id===info.id),elapsed=Number(info.fireElapsed);
  if(m){Object.assign(m,info);m.spawn=!!info.spawn;if(Number.isFinite(elapsed)&&elapsed>=0){m.fireElapsed=elapsed;m.fireStartedAt=performance.now()-elapsed*1000}else if(elapsed<0){m.fireElapsed=-1;m.fireStartedAt=null;m.pendingShot=null}syncMortarVisual(m);return m}
@@ -564,9 +585,20 @@ function mortarById(id){return mortars.find(m=>m.id===id)||null}
 const MORTAR_AZIMUTH_LIMIT=.92, MORTAR_MIN_ELEVATION=.42, MORTAR_MAX_ELEVATION=1.12, MORTAR_SPEED=51;
 function mortarFacingYaw(m){const target=basePoint(m.team==='A'?'B':'A'),dx=target[0]-m.x,dz=target[1]-m.z;return Math.atan2(-dx,-dz)}
 function mortarAngleDelta(a,b){return Math.atan2(Math.sin(a-b),Math.cos(a-b))}
+// Ponto de saída calculado a partir do pivô e da ponta real do tubo paotong no geo.json.
+// Isso mantém o projétil alinhado com o cano, mesmo quando a elevação ou o azimute mudam.
+function mortarMuzzleTransform(m,yaw=m.yaw,elevation=m.elevation){
+ const X=V(1,0,0),Y=V(0,1,0);
+ const local=V(0,4.85379,.685).applyAxisAngle(X,-elevation).add(V(-.91605,18.42302,-1.85197));
+ // A rotação move_paoguan acontece ao redor de seu pivô em [0, 3.2, 0].
+ local.applyAxisAngle(X,Math.PI/2).applyAxisAngle(Y,yaw).add(V(0,3.2,0)).applyAxisAngle(Y,Math.PI);
+ const direction=V(0,1,0).applyAxisAngle(X,-elevation).applyAxisAngle(X,Math.PI/2).applyAxisAngle(Y,yaw).applyAxisAngle(Y,Math.PI).normalize();
+ const position=local.multiplyScalar(MORTAR_MODEL_SCALE).add(V(m.x,m.y,m.z));
+ return{position,direction};
+}
 function mortarTrajectoryInside(m,yaw,elevation,speed=MORTAR_SPEED){
- const dir=V(-Math.sin(yaw)*Math.cos(elevation),Math.sin(elevation),-Math.cos(yaw)*Math.cos(elevation)).normalize();
- const p=V(m.x,m.y+1.55,m.z).addScaledVector(dir,.75),v=dir.clone().multiplyScalar(speed),step=.035;
+ const muzzle=mortarMuzzleTransform(m,yaw,elevation),dir=muzzle.direction;
+ const p=muzzle.position.clone().addScaledVector(dir,.16),v=dir.clone().multiplyScalar(speed),step=.035;
  for(let t=0;t<5.5;t+=step){v.y-=18*step;p.addScaledVector(v,step);const ix=Math.floor(p.x),iz=Math.floor(p.z),iy=Math.floor(p.y);
   if(!inWorld(ix,iz)||p.y<0)return false;
   if(p.y<=hgt(p.x,p.z)+.08)return true;
@@ -594,7 +626,7 @@ function findSpawnMortarSpot(team){
  const offsets=[[dir*5.5,side*10],[dir*7,side*9],[dir*4.5,side*12],[dir*8,side*11],[dir*6,-side*10],[dir*9,-side*8],[dir*4,-side*13]];
  const candidates=offsets.map(([dx,dz])=>[Math.floor(base[0]+dx)+.5,Math.floor(base[1]+dz)+.5]);
  for(let ring=8;ring<=17;ring+=1){candidates.push([Math.floor(base[0]+dir*6)+.5,Math.floor(base[1]+side*ring)+.5],[Math.floor(base[0]+dir*6)+.5,Math.floor(base[1]-side*ring)+.5])}
- for(const [x,z] of candidates){const y=hgt(x,z)+.05293/22;if(validMortarPlacement(x,z,y))return{x,y,z}}
+ for(const [x,z] of candidates){const y=hgt(x,z)+MORTAR_GROUND_OFFSET;if(validMortarPlacement(x,z,y))return{x,y,z}}
  return null;
 }
 function setupSpawnMortars(){
@@ -606,7 +638,7 @@ function setupSpawnMortars(){
  }
 }
 function mortarOwnerExists(ownerId){return mortars.some(m=>m.ownerId===ownerId)}
-function mortarPlacementPoint(x,z,yaw){const px=Math.floor(x-Math.sin(yaw)*2.75)+.5,pz=Math.floor(z-Math.cos(yaw)*2.75)+.5;return{x:px,z:pz,y:hgt(px,pz)+.05293/22}}
+function mortarPlacementPoint(x,z,yaw){const px=Math.floor(x-Math.sin(yaw)*2.75)+.5,pz=Math.floor(z-Math.cos(yaw)*2.75)+.5;return{x:px,z:pz,y:hgt(px,pz)+MORTAR_GROUND_OFFSET}}
 function validMortarPlacement(x,z,y){const i=Math.floor(x),j=Math.floor(z);if(!inWorld(i,j)||i<3||j<3||i>MW-4||j>MH-4)return false;const heights=[];for(const [dx,dz]of [[0,0],[-.38,0],[.38,0],[0,-.38],[0,.38],[-.27,-.27],[.27,-.27],[-.27,.27],[.27,.27]])heights.push(hgt(x+dx,z+dz));if(Math.max(...heights)-Math.min(...heights)>.05)return false;if(cellC(x,z)==='t'||cellC(x,z)==='d'||cellC(x,z)==='#')return false;for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)for(let k=Math.floor(y);k<=Math.floor(y)+2;k++)if(staticProps.has(key3(i+dx,j+dz,k)))return false;return true}
 function deployMortarFor(ownerId,team,x,z,yaw,broadcast=true){if(mortarOwnerExists(ownerId))return null;const p=mortarPlacementPoint(x,z,yaw);if(!validMortarPlacement(p.x,p.z,p.y))return null;const id='M-'+String(ownerId).replace(/[^a-zA-Z0-9_-]/g,'').slice(0,18)+'-'+Date.now().toString(36);const facing=mortarFacingYaw({x:p.x,z:p.z,team});const m=createMortar({id,ownerId,team,x:p.x,y:p.y,z:p.z,yaw:facing,elevation:.785,ammo:5});if(ownerId===NET.localId||ownerId==='local'){Pl.mortarKit=0;Pl.mortarOperatingId=id}if(broadcast&&NET.started&&NET.role==='host')netBroadcast({t:'mortarPlaced',m:mortarData(m)});return m}
 function nearestFriendlyMortar(maxDistance=3.8){let best=null,dist=maxDistance;for(const m of mortars){if(m.team!==Pl.team)continue;const d=Math.hypot(m.x-Pl.x,m.z-Pl.z);if(d<dist){dist=d;best=m}}return best}
@@ -625,8 +657,8 @@ function startMortarShot(m,ownerId,broadcast=true,speed=MORTAR_SPEED){
  if(!m||m.ammo<=0||m.pendingShot||Date.now()<(m.readyAt||0)||m.reloadUntil>Date.now())return false;
  const aim=constrainMortarAim(m,m.yaw,m.elevation,speed);if(aim.blocked||!mortarTrajectoryInside(m,aim.yaw,aim.elevation,speed))return false;
  m.yaw=aim.yaw;m.elevation=aim.elevation;
- const el=m.elevation,yaw=m.yaw,dir=V(-Math.sin(yaw)*Math.cos(el),Math.sin(el),-Math.cos(yaw)*Math.cos(el)).normalize();
- const p=V(m.x,m.y+1.55,m.z).addScaledVector(dir,.75),v=dir.clone().multiplyScalar(speed);
+ const muzzle=mortarMuzzleTransform(m,m.yaw,m.elevation),dir=muzzle.direction;
+ const p=muzzle.position.clone().addScaledVector(dir,.16),v=dir.clone().multiplyScalar(speed);
  m.ammo--;m.readyAt=Date.now()+1900;m.fireElapsed=0;m.fireStartedAt=performance.now();
  m.pendingShot={p,v,team:m.team,ownerId,launchAt:m.fireStartedAt+1000,cosmetic:false};
  // Sequência original do mod: som de carga, munição entra no tubo e só então ocorre o disparo.
@@ -650,7 +682,7 @@ function applyMortarSnapshot(list){if(!Array.isArray(list))return;const ids=new 
 function mortarImpactVisual(p,id,expiresAt){mortarAudioPlay('distant');createScorchPatch(p,id,Number(expiresAt)||Date.now()+180000)}
 function mortarAimAtEnemyBase(m,team){
  const target=basePoint(team==='A'?'B':'A'),dx=target[0]-m.x,dz=target[1]-m.z,range=Math.max(1,Math.hypot(dx,dz));
- const elevation=.52,gravity=18,cos=Math.cos(elevation),effectiveRange=Math.max(1,range-.75),startY=m.y+1.55+.75*Math.sin(elevation),dy=hgt(target[0],target[1])-startY,denom=2*cos*cos*(effectiveRange*Math.tan(elevation)-dy),speed=Math.max(34,Math.min(60,Math.sqrt(denom>0?gravity*effectiveRange*effectiveRange/denom:3600)));
+ const elevation=.52,gravity=18,cos=Math.cos(elevation),muzzle=mortarMuzzleTransform(m,Math.atan2(-dx,-dz),elevation),effectiveRange=Math.max(1,range),startY=muzzle.position.y+.16*muzzle.direction.y,dy=hgt(target[0],target[1])-startY,denom=2*cos*cos*(effectiveRange*Math.tan(elevation)-dy),speed=Math.max(34,Math.min(60,Math.sqrt(denom>0?gravity*effectiveRange*effectiveRange/denom:3600)));
  m.yaw=Math.atan2(-dx,-dz);m.elevation=elevation;syncMortarVisual(m);
  return{target,range,speed,elevation,yaw:m.yaw};
 }
