@@ -426,6 +426,9 @@ function makeMortarModel(data){const root=new T.Group(),bones=new Map(),tw=data.
   // Ponta superior real do tubo no sistema local de paotong (unidades Bedrock).
   muzzle.position.set(.91605,4.85379,.685);barrel.add(muzzle);root.userData.muzzleAnchor=muzzle;
  }
+ const requiredBones=['mortar','move_paoguan','bone2','shell','paotong','move_monitor','move_jiaojia','bone','dizuo'];
+ const missingBones=requiredBones.filter(name=>!bones.has(name));
+ if(missingBones.length)throw new Error('Modelo de morteiro incompleto; ossos ausentes: '+missingBones.join(', '));
  root.scale.setScalar(MORTAR_MODEL_SCALE);root.userData.bones=bones;root.userData.groundOffset=MORTAR_GROUND_OFFSET;
  if(shell){root.userData.shellBase={position:shell.position.clone(),scale:new T.Vector3(0,0,0)};shell.scale.set(0,0,0)}
  return root;
@@ -594,20 +597,22 @@ function mortarData(m){return{id:m.id,ownerId:m.ownerId,team:m.team,x:m.x,y:m.y,
 function ensureMortarVisual(m){if(m.root||m.visualBuilding||!scene)return;m.visualBuilding=true;loadMortarModel().then(data=>{if(!mortars.includes(m))return;const root=makeMortarModel(data),bones=root.userData.bones;scene.add(root);m.root=root;m.bones=bones;syncMortarVisual(m)}).catch(()=>{m.visualFailed=true}).finally(()=>m.visualBuilding=false)}
 function syncMortarVisual(m){
  if(!m)return;if(!m.root){ensureMortarVisual(m);return}
+ if(!m.bones)return;
+ const elevation=Number.isFinite(Number(m.elevation))?Number(m.elevation):45*D2R;
  // O renderer do mod gira o veículo/modelo inteiro no yaw (-entityYaw + 180°).
  // Assim tripé, base, tubo, visor e cartucho giram juntos, sem separar a base.
  m.root.position.set(m.x,m.y,m.z);m.root.rotation.set(0,Math.PI+m.yaw,0);m.root.scale.setScalar(MORTAR_MODEL_SCALE);
  const frame=m.bones&&m.bones.get('bone2');if(frame&&frame.userData.restRotation)frame.rotation.copy(frame.userData.restRotation);
  // No original, move_paoguan recebe a inclinação da peça inteira; paotong mantém a pose de repouso.
- const tubeMount=m.bones&&m.bones.get('move_paoguan');if(tubeMount)tubeMount.rotation.set(-m.elevation,0,0);
- const angleDeg=-m.elevation*R2D;
+ const tubeMount=m.bones.get('move_paoguan');if(tubeMount)tubeMount.rotation.set(-elevation,0,0);
+ const angleDeg=-elevation/D2R; // graus: usa a constante rad->graus já definida no motor
  const braceDeg=-2*(angleDeg-(10-angleDeg*.1));
- const brace=m.bones&&m.bones.get('move_jiaojia');if(brace)brace.rotation.set(braceDeg*D2R,0,0);
+ const brace=m.bones.get('move_jiaojia');if(brace)brace.rotation.set(braceDeg*D2R,0,0);
  const barrel=m.bones&&m.bones.get('paotong');if(barrel&&barrel.userData.restRotation)barrel.rotation.copy(barrel.userData.restRotation);
  const monitor=m.bones&&m.bones.get('move_monitor');if(monitor)monitor.visible=!!m.intelligent;
  // Animação original animation.main.fire: escala 0→1→0.8→1; depois o cartucho
  // desce 20 unidades Bedrock pelo tubo e permanece lá até os 1,5 s.
- const shell=m.bones&&m.bones.get('shell'),base=m.root.userData.shellBase;
+ const shell=m.bones.get('shell'),base=m.root.userData.shellBase;
  if(shell&&base){const e=m.fireElapsed;if(e<0||e>1.5){shell.scale.set(0,0,0);shell.position.copy(base.position)}else{
   let scale=0;
   if(e<.1667)scale=e/.1667;
@@ -798,6 +803,14 @@ function updateBotMortarMission(b,dt){
   botSetArmToward(b.g.p.ra,V(-.12,1.02,.52));botSetArmToward(b.g.p.la,V(.12,1.02,.52));
  }else if(b.weaponMount){botPoseWeaponArms(b)}
  grav(b,dt);return true;
+}
+let mortarRuntimeErrorAt=0;
+function updateMortarSystemsSafe(dt){
+ try{updateMortarSystems(dt)}catch(err){
+  console.error('Falha isolada no subsistema do morteiro:',err);
+  const now=Date.now();
+  if(now-mortarRuntimeErrorAt>4000){mortarRuntimeErrorAt=now;feed('Falha no morteiro: '+(err&&err.message||err));}
+ }
 }
 function updateMortarSystems(dt){
  updateBotMortarAI();
@@ -1071,7 +1084,7 @@ function update(dt){Pl.fcd-=dt;Pl.dryT=(Pl.dryT||0)-dt;bt+=dt;const w=G();if(!Pl
   walkT+=dt*(sprint?12:8)*mvAmt;const bobTarget=mvAmt*(sprint?.058:.026);camBob+=(bobTarget-camBob)*Math.min(1,dt*8);const r=Math.min(Pl.rec,dt*3);Pl.pitch-=r;Pl.rec-=r;Pl.pitch=Math.max(-1.5,Math.min(1.5,Pl.pitch));Pl.shake=Math.max(0,Pl.shake-dt*.25);const sh=Pl.shake*(Math.random()-.5);if(sprint)Pl.leanSel=0;const ln=sprint?0:Math.max(-1,Math.min(1,(keys.le?1:0)-(keys.lq?1:0)+(Pl.leanSel||0)));$('#bQ').classList.toggle('on',Pl.leanSel==-1);$('#bE').classList.toggle('on',Pl.leanSel==1);Pl.leanV=(Pl.leanV||0)+(ln-(Pl.leanV||0))*Math.min(1,dt*9);const rx_=Math.cos(Pl.yaw),rz_=-Math.sin(Pl.yaw),ey=Pl.y+Pl.eye,sg=Math.sign(Pl.leanV);let lo=Math.abs(Pl.leanV)*.42;if(sg){while(lo>0&&(solidVoxel(Math.floor(Pl.x+rx_*sg*(lo+.18)),Math.floor(Pl.z+rz_*sg*(lo+.18)),Math.floor(ey))||solidVoxel(Math.floor(Pl.x+rx_*sg*(lo+.18)),Math.floor(Pl.z+rz_*sg*(lo+.18)),Math.floor(ey-.8))))lo-=.04;lo=Math.max(0,lo)}const lf=Math.abs(Pl.leanV)>.001?lo/(Math.abs(Pl.leanV)*.42):0;Pl.leanSh=lo*sg;cam.position.set(Pl.x+rx_*Pl.leanSh,ey+Math.sin(walkT*2)*camBob*(sprint?1:.58)-Math.abs(Pl.leanSh)*.08,Pl.z+rz_*Pl.leanSh);cam.rotation.set(Pl.pitch+sh,Pl.yaw+sh*.7,sh*2+Math.sin(walkT)*camBob*.11-Pl.leanV*lf*.2)}
  updateWeather(dt);sup=Math.max(0,sup-dt*.4);bloom=Math.max(0,bloom-dt*.05);punch=Math.max(0,punch-dt*7);crates.forEach(c=>{c.rotation.y+=dt;if(c.userData.t>0){c.userData.t-=dt;c.visible=c.userData.t<=0}else if(!NET.started&&!Pl.dead&&Math.hypot(c.position.x-Pl.x,c.position.z-Pl.z)<1.3){Pl.hp=Math.min(100,Pl.hp+35);Pl.ar=100;Pl.gr=Math.min(4,Pl.gr+2);WS.forEach(q=>q&&(q.r=q.st.mag*5));c.userData.t=25;c.visible=false;feed('Suprimentos coletados: vida, colete, munição e granadas');tone(660,.12,.12,'sine')}});if(lt.intensity>0){lt.userData.t-=dt;lt.intensity=Math.max(0,lt.userData.t*20)}
  if(w){const r=w.rig,a=Pl.act,s=w.st;aimT+=((aimOn&&!sprint&&!(a&&a.n!=='bolt'&&a.n!=='draw'))?1:-1)*dt/Math.max(.1,s.aim);aimT=Math.max(0,Math.min(1,aimT));const ai=aimInfo(w),z=1+(ai.z-1)*aimT,fov=2*Math.atan(Math.tan(37.5*D2R)/z)/D2R+punch*1.5;cam.fov+=(fov-cam.fov)*Math.min(1,dt*14);cam.updateProjectionMatrix();const grenadeAct=!!(a&&a.n==='grenade'),full=ai.full&&aimT>.92&&!grenadeAct,scopeEl=$('#scope');scopeEl.hidden=!full||!!Pl.mortarOperatingId;scopeEl.dataset.sight=full?(w.sel.scope||'default'):'default';scopeEl.classList.remove('model-reticle');holder.visible=!full&&!Pl.mortarOperatingId;$('#dot').hidden=!(aimT>.8&&ai.dot&&!full&&!Pl.mortarOperatingId);$('#cross').style.opacity=aimT>.3?0:1;r.root.visible=!Pl.dead&&!grenadeAct&&!Pl.mortarOperatingId;if(grenadeView)grenadeView.root.visible=grenadeAct;const off=r.idle.clone().multiplyScalar(-1).lerp(r.iron.clone().multiplyScalar(-1),aimT);r.root.position.copy(off);bobT+=dt*(sprint?10:7)*mvAmt;let px=Math.sin(bobT)*.006*mvAmt*(1-aimT*.8),py=Math.abs(Math.cos(bobT))*.008*mvAmt*(1-aimT*.8),pz=0,rx=0,ry=0,rz=0;const spT=sprint?1:0;w.sp=(w.sp||0)+(spT-(w.sp||0))*Math.min(1,dt*9);rx-=w.sp*.6;ry+=w.sp*.2;py-=w.sp*.55;px+=w.sp*.05;if(a){const p=a.d?Math.min(a.t/a.d,1):1;if(a.fb){const sn=Math.sin(Math.PI*p);if(a.n==='draw'){py-=.45*(1-p);rx-=1*(1-p)}else if(a.n==='rl'){rx+=.5*sn;rz+=.4*sn;py-=.12*sn}else if(a.n==='insp'){ry+=sn*1.3;rz+=Math.sin(6.28*p)*.4}}}r.update(dt);holder.position.set(px,py,pz+punch*.012);holder.rotation.set(rx+punch*.012,ry,rz);actUpdate(dt);flashT-=dt;const fo=flashT>0&&holder.visible&&!full&&!s.silenced;fl.visible=fl2.visible=fo;if(fo&&r.flash){const m=r.root.localToWorld(r.flash.clone());fl.position.copy(m);fl.quaternion.copy(cam.quaternion);fl.rotateZ(Math.random()*6);fl2.position.copy(m);if(Math.random()<.6)smoke(m,1,.8,0x999999)}const ls=r.atts&&r.atts.laser;if(ls){if(!w.lz){w.lz=new T.Mesh(new T.SphereGeometry(.04,6,6),new T.MeshBasicMaterial({color:0xff2222,depthTest:false}));scene.add(w.lz)}const d=V(0,0,-1).applyQuaternion(cam.quaternion),o=cam.position;w.lz.position.copy(o).addScaledVector(d,rayWorld(o,d,60)-.05);w.lz.visible=holder.visible&&!full&&cur===WS.indexOf(w)}else if(w.lz)w.lz.visible=false;$('#am').innerHTML=s.name+' ['+s.modes[w.mode%s.modes.length].toUpperCase()+']<br>'+w.a+' / '+w.r+'<br><span style="font-size:13px">🛡'+Math.ceil(Pl.ar)+' 💣'+Pl.gr+(ai.z>1.3?' 🔍'+ai.z.toFixed(1)+'x':'')+'</span>'}
- if(!NET.started)for(const b of bots)updateBot(b,dt);updateRemoteActors(dt);updateFlags();for(let i=bul.length-1;i>=0;i--)stepBullet(bul[i],dt,i);updGren(dt);updateMortarSystems(dt);updateOfficialExplosionFX(dt);updateScorchPatches();for(const m of pool){if(!m.visible)continue;m.v.y-=m.gr*dt;m.position.addScaledVector(m.v,dt);const g=hgt(m.position.x,m.position.z);if(m.position.y<g+m.s/2){m.position.y=g+m.s/2;m.v.y*=-m.b;m.v.x*=.6;m.v.z*=.6}m.life-=dt;m.scale.setScalar(m.s*Math.min(1,m.life/.3));if(m.life<=0)m.visible=false}
+ if(!NET.started)for(const b of bots)updateBot(b,dt);updateRemoteActors(dt);updateFlags();for(let i=bul.length-1;i>=0;i--)stepBullet(bul[i],dt,i);updGren(dt);updateMortarSystemsSafe(dt);updateOfficialExplosionFX(dt);updateScorchPatches();for(const m of pool){if(!m.visible)continue;m.v.y-=m.gr*dt;m.position.addScaledVector(m.v,dt);const g=hgt(m.position.x,m.position.z);if(m.position.y<g+m.s/2){m.position.y=g+m.s/2;m.v.y*=-m.b;m.v.x*=.6;m.v.z*=.6}m.life-=dt;m.scale.setScalar(m.s*Math.min(1,m.life/.3));if(m.life<=0)m.visible=false}
  if(!NET.started||NET.role==='host'){MATCH.time=Math.max(0,MATCH.time-dt);checkMatchEnd()}if(NET.started)sendNetworkTick(dt);const mode=cfg.mode==='ctf'?'BANDEIRA':'MATANÇA',score=cfg.mode==='ctf'?`${MATCH.caps.A} × ${MATCH.caps.B} CAP`:`${MATCH.score.A} × ${MATCH.score.B}`;$('#hp').textContent='❤ '+Math.ceil(Pl.hp)+' · LADO '+Pl.team;$('#sc').textContent=`A ${score} B · ${formatTime(MATCH.time)} · ${mode}`;}
 let lastFrameErrorAt=0;
 function loop(){
