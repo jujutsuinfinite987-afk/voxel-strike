@@ -576,6 +576,18 @@ function syncMortarVisual(m){
  m.root.updateMatrixWorld(true);
 }
 
+function createMortar(info){
+ let m=mortars.find(x=>x.id===info.id),elapsed=Number(info.fireElapsed);
+ if(m){Object.assign(m,info);m.spawn=!!info.spawn;if(Number.isFinite(elapsed)&&elapsed>=0){m.fireElapsed=elapsed;m.fireStartedAt=performance.now()-elapsed*1000}else if(elapsed<0){m.fireElapsed=-1;m.fireStartedAt=null;m.pendingShot=null}syncMortarVisual(m);return m}
+ m={id:info.id,ownerId:info.ownerId,team:info.team||'A',x:info.x,y:info.y,z:info.z,yaw:info.yaw||0,elevation:info.elevation??.78,ammo:info.ammo??5,reloadUntil:info.reloadUntil||0,readyAt:info.readyAt||0,fireElapsed:Number.isFinite(elapsed)&&elapsed>=0?elapsed:-1,fireStartedAt:Number.isFinite(elapsed)&&elapsed>=0?performance.now()-elapsed*1000:null,pendingShot:null,spawn:!!info.spawn,root:null,bones:null};
+ mortars.push(m);ensureMortarVisual(m);return m;
+}
+function clearMortarSystems(){for(const m of mortars)if(m.root){scene.remove(m.root);m.root.traverse(o=>{if(o.geometry)o.geometry.dispose()})}mortars.length=0;for(const s of mortarShells)if(s.mesh){scene.remove(s.mesh);s.mesh.geometry.dispose();s.mesh.material.dispose()}mortarShells.length=0;Pl.mortarOperatingId=null;$('#mortarPanel').hidden=true;$('#bT').hidden=true;$('#bT').classList.remove('a')}
+function mortarById(id){return mortars.find(m=>m.id===id)||null}
+// O morteiro só pode apontar para dentro do campo, num arco centrado na base adversária.
+const MORTAR_AZIMUTH_LIMIT=.92, MORTAR_MIN_ELEVATION=.42, MORTAR_MAX_ELEVATION=1.12, MORTAR_SPEED=51;
+function mortarFacingYaw(m){const target=basePoint(m.team==='A'?'B':'A'),dx=target[0]-m.x,dz=target[1]-m.z;return Math.atan2(-dx,-dz)}
+function mortarAngleDelta(a,b){return Math.atan2(Math.sin(a-b),Math.cos(a-b))}
 // Ponto de saída calculado a partir do pivô e da ponta real do tubo paotong no geo.json.
 // Isso mantém o projétil alinhado com o cano, mesmo quando a elevação ou o azimute mudam.
 function mortarMuzzleTransform(m,yaw=m.yaw,elevation=m.elevation){
