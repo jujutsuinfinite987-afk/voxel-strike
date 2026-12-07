@@ -367,7 +367,7 @@ function grenade(){if(Pl.gr<=0||Pl.dead||!run||Pl.act||!grenadeView)return;aimOn
 /* ========== MORTEIRO PORTADO DO SUPERB WARFARE (modelo Bedrock + GPL-3.0) ========== */
 // O modelo Bedrock usa 16 unidades por bloco. Esta escala mantém a proporção original do mod.
 const MORTAR_MODEL_SCALE=1/16;
-const MORTAR_GROUND_OFFSET=.05293*MORTAR_MODEL_SCALE;
+const MORTAR_GROUND_OFFSET=.45*MORTAR_MODEL_SCALE;
 function mortarTexInfo(face,tw,th){if(!face||!face.uv||!face.uv_size)return null;return{u:+face.uv[0]||0,v:+face.uv[1]||0,uw:+face.uv_size[0]||0,vh:+face.uv_size[1]||0,tw,th}}
 function mortarCubeGeometry(cube,tw,th){
  const sx=Math.max(.001,(cube.size[0]+(cube.inflate||0)*2)),sy=Math.max(.001,(cube.size[1]+(cube.inflate||0)*2)),sz=Math.max(.001,(cube.size[2]+(cube.inflate||0)*2));
@@ -384,21 +384,24 @@ async function loadMortarModel(){
   const material=new T.MeshLambertMaterial({map:mortarTexture,transparent:true,alphaTest:.08,side:T.DoubleSide});
   return{model,material};})().catch(err=>{mortarModelPromise=null;console.warn('Modelo do morteiro:',err);throw err});return mortarModelPromise;
 }
-function makeMortarModel(data){const root=new T.Group(),bones=new Map(),tw=data.model.description.texture_width||64,th=data.model.description.texture_height||64;
- for(const def of data.model.bones||[]){const group=new T.Group();group.name=def.name;const pivot=def.pivot||[0,0,0],parentDef=(data.model.bones||[]).find(b=>b.name===def.parent),parentPivot=parentDef?.pivot||[0,0,0];group.position.set(pivot[0]-parentPivot[0],pivot[1]-parentPivot[1],pivot[2]-parentPivot[2]);if(def.rotation)group.rotation.set(def.rotation[0]*D2R,def.rotation[1]*D2R,def.rotation[2]*D2R,'XYZ');group.userData.restRotation=group.rotation.clone();bones.set(def.name,group);const parent=def.parent&&bones.get(def.parent);(parent||root).add(group);
-  for(const cube of def.cubes||[]){const geo=mortarCubeGeometry(cube,tw,th),mesh=new T.Mesh(geo,data.material);mesh.castShadow=false;mesh.receiveShadow=false;mesh.frustumCulled=false;const origin=cube.origin,size=cube.size,cp=cube.pivot||pivot;
-   if(cube.pivot||cube.rotation){const cg=new T.Group();cg.position.set(cp[0]-pivot[0],cp[1]-pivot[1],cp[2]-pivot[2]);if(cube.rotation)cg.rotation.set(cube.rotation[0]*D2R,cube.rotation[1]*D2R,cube.rotation[2]*D2R,'XYZ');mesh.position.set(origin[0]+size[0]/2-cp[0],origin[1]+size[1]/2-cp[1],origin[2]+size[2]/2-cp[2]);cg.add(mesh);group.add(cg)}else{mesh.position.set(origin[0]+size[0]/2-pivot[0],origin[1]+size[1]/2-pivot[1],origin[2]+size[2]/2-pivot[2]);group.add(mesh)}
-  }
+// Conversão Bedrock → three.js (mesma convenção do mod): o eixo X é espelhado (grupo "mirror") e as
+// rotações Bedrock (a,b,c) viram Euler(-a, b, -c) em ordem ZYX no espaço não espelhado.
+function mortarEuler(r){return new T.Euler(-(r[0]||0)*D2R,(r[1]||0)*D2R,-(r[2]||0)*D2R,'ZYX')}
+function makeMortarModel(data){const root=new T.Group(),mirror=new T.Group(),bones=new Map(),defs=data.model.bones||[],tw=data.model.description.texture_width||64,th=data.model.description.texture_height||64;
+ mirror.scale.x=-1;root.add(mirror);
+ for(const def of defs){const group=new T.Group();group.name=def.name;const pivot=def.pivot||[0,0,0],parentDef=defs.find(b=>b.name===def.parent),pp=parentDef?.pivot||[0,0,0];
+  group.position.set(pivot[0]-pp[0],pivot[1]-pp[1],pivot[2]-pp[2]);if(def.rotation)group.rotation.copy(mortarEuler(def.rotation));group.userData.restRotation=group.rotation.clone();bones.set(def.name,group);(def.parent&&bones.get(def.parent)||mirror).add(group);
+  for(const cube of def.cubes||[]){const mesh=new T.Mesh(mortarCubeGeometry(cube,tw,th),data.material);mesh.frustumCulled=false;const o=cube.origin,sz=cube.size,cp=cube.pivot||pivot;
+   const cg=new T.Group();cg.position.set(cp[0]-pivot[0],cp[1]-pivot[1],cp[2]-pivot[2]);if(cube.rotation)cg.rotation.copy(mortarEuler(cube.rotation));mesh.position.set(o[0]+sz[0]/2-cp[0],o[1]+sz[1]/2-cp[1],o[2]+sz[2]/2-cp[2]);cg.add(mesh);group.add(cg)}
  }
- // No recurso Bedrock, shell e paotong são irmãos. No jogo, o cartucho acompanha a elevação
- // do tubo: reparentamos preservando a posição local, para a sequência de inserção não flutuar.
- const shell=bones.get('shell'),barrel=bones.get('paotong'),frame=bones.get('bone2');
- if(shell&&barrel&&frame&&shell.parent===frame){const local=shell.position.clone().sub(barrel.position);frame.remove(shell);barrel.add(shell);shell.position.copy(local)}
- if(barrel){const muzzle=new T.Object3D();muzzle.name='mortar_muzzle_anchor';muzzle.position.set(0,4.85379,.685);barrel.add(muzzle);root.userData.muzzleAnchor=muzzle}
- root.scale.setScalar(MORTAR_MODEL_SCALE);root.userData.bones=bones;root.userData.groundOffset=MORTAR_GROUND_OFFSET;
- if(shell){shell.scale.setScalar(0);root.userData.shellBase={position:shell.position.clone(),scale:shell.scale.clone()}}
+ // Grupo de elevação: gira em torno do pivô do move_paoguan (dobradiça do tubo na base). Tubo, bipé e mira sobem juntos.
+ const az=bones.get('move_paoguan'),frame=bones.get('bone2'),shell=bones.get('shell');
+ if(az&&frame){const pitch=new T.Group();pitch.name='pitch';az.add(pitch);pitch.add(frame);root.userData.pitch=pitch}
+ root.scale.setScalar(MORTAR_MODEL_SCALE);root.userData.bones=bones;
+ if(shell){shell.scale.setScalar(0);root.userData.shellBase={position:shell.position.clone()}}
  return root;
 }
+
 function mortarAudioPlay(kind){const src=kind==='fire'?'models/mortar_fire.ogg':kind==='distant'?'models/mortar_distant.ogg':'models/mortar_load.ogg';try{const a=new Audio(src);a.volume=kind==='fire'?.72:kind==='distant'?.62:.48;a.play().catch(()=>{})}catch(_){} }
 /* Partículas oficiais do Superb Warfare: atlases exp_cloud, custom_flare e fire_star.
    Os PNGs originais e as definições JSON acompanham models/particles/superbwarfare/. */
@@ -563,37 +566,26 @@ function mortarData(m){return{id:m.id,ownerId:m.ownerId,team:m.team,x:m.x,y:m.y,
 function ensureMortarVisual(m){if(m.root||m.visualBuilding||!scene)return;m.visualBuilding=true;loadMortarModel().then(data=>{if(!mortars.includes(m))return;const root=makeMortarModel(data),bones=root.userData.bones;scene.add(root);m.root=root;m.bones=bones;syncMortarVisual(m)}).catch(()=>{m.visualFailed=true}).finally(()=>m.visualBuilding=false)}
 function syncMortarVisual(m){
  if(!m)return;if(!m.root){ensureMortarVisual(m);return}
- m.root.position.set(m.x,m.y,m.z);m.root.rotation.set(0,Math.PI,0);m.root.scale.setScalar(MORTAR_MODEL_SCALE);
- // move_paoguan gira o conjunto superior em azimute; a base dizuo fica fixa no chão.
- const azimuth=m.bones&&m.bones.get('move_paoguan');if(azimuth)azimuth.rotation.set(0,m.yaw,0);
- // bone2 é o quadro estrutural que segura o berço e as pernas. Nunca o incline para mirar.
- const frame=m.bones&&m.bones.get('bone2');if(frame&&frame.userData.restRotation)frame.rotation.copy(frame.userData.restRotation);
- // Somente paotong (tubo) inclina. Assim o tripé, o berço e os apoios não se desmontam.
- const barrel=m.bones&&m.bones.get('paotong');if(barrel){const kick=m.fireElapsed>=0&&m.fireElapsed<.22?Math.sin(m.fireElapsed/.22*Math.PI)*-.035:0;barrel.rotation.set(-m.elevation+kick,0,0)}
- const shell=m.bones&&m.bones.get('shell');if(shell){const e=m.fireElapsed,base=m.root.userData.shellBase;if(e<0){shell.scale.setScalar(0);if(base)shell.position.copy(base.position)}else if(e<.1667){shell.scale.setScalar(0);if(base)shell.position.copy(base.position)}else{const t=Math.max(0,Math.min(1,(e-.375)/.5)),pulse=e<.2917?(e-.1667)/(.2917-.1667):e<.375?1-(e-.2917)/(.375-.2917)*.2:1;shell.scale.setScalar(Math.max(.0,Math.min(1,pulse)));if(base){shell.position.copy(base.position);shell.position.y-=20*t}if(e>.88)shell.scale.setScalar(0)}}
+ m.root.position.set(m.x,m.y,m.z);m.root.rotation.set(0,m.yaw,0);m.root.scale.setScalar(MORTAR_MODEL_SCALE);
+ // Elevação (rad): sobe o tubo em torno da dobradiça; o bipé abre ~1.9x para manter os pés no chão (medido no geo.json).
+ const kick=m.fireElapsed>=0&&m.fireElapsed<.22?Math.sin(m.fireElapsed/.22*Math.PI)*.035:0,el=m.elevation-kick;
+ const pitch=m.root.userData.pitch;if(pitch)pitch.rotation.x=el;
+ const legs=m.bones&&m.bones.get('move_jiaojia');if(legs)legs.rotation.x=-1.9*el;
+ const shell=m.bones&&m.bones.get('shell');if(shell){const e=m.fireElapsed,base=m.root.userData.shellBase;if(base)shell.position.copy(base.position);
+  if(e<.1667)shell.scale.setScalar(0);else{const t=Math.max(0,Math.min(1,(e-.375)/.5)),pulse=e<.2917?(e-.1667)/(.2917-.1667):e<.375?1-(e-.2917)/(.375-.2917)*.2:1;shell.scale.setScalar(e>.88?0:Math.max(0,Math.min(1,pulse)));if(base)shell.position.y-=20*t}}
  m.root.updateMatrixWorld(true);
 }
-function createMortar(info){
- let m=mortars.find(x=>x.id===info.id),elapsed=Number(info.fireElapsed);
- if(m){Object.assign(m,info);m.spawn=!!info.spawn;if(Number.isFinite(elapsed)&&elapsed>=0){m.fireElapsed=elapsed;m.fireStartedAt=performance.now()-elapsed*1000}else if(elapsed<0){m.fireElapsed=-1;m.fireStartedAt=null;m.pendingShot=null}syncMortarVisual(m);return m}
- m={id:info.id,ownerId:info.ownerId,team:info.team||'A',x:info.x,y:info.y,z:info.z,yaw:info.yaw||0,elevation:info.elevation??.78,ammo:info.ammo??5,reloadUntil:info.reloadUntil||0,readyAt:info.readyAt||0,fireElapsed:Number.isFinite(elapsed)&&elapsed>=0?elapsed:-1,fireStartedAt:Number.isFinite(elapsed)&&elapsed>=0?performance.now()-elapsed*1000:null,pendingShot:null,spawn:!!info.spawn,root:null,bones:null};
- mortars.push(m);ensureMortarVisual(m);return m;
-}
-function clearMortarSystems(){for(const m of mortars)if(m.root){scene.remove(m.root);m.root.traverse(o=>{if(o.geometry)o.geometry.dispose()})}mortars.length=0;for(const s of mortarShells)if(s.mesh){scene.remove(s.mesh);s.mesh.geometry.dispose();s.mesh.material.dispose()}mortarShells.length=0;Pl.mortarOperatingId=null;$('#mortarPanel').hidden=true;$('#bT').hidden=true;$('#bT').classList.remove('a')}
-function mortarById(id){return mortars.find(m=>m.id===id)||null}
-// O morteiro só pode apontar para dentro do campo, num arco centrado na base adversária.
-const MORTAR_AZIMUTH_LIMIT=.92, MORTAR_MIN_ELEVATION=.42, MORTAR_MAX_ELEVATION=1.12, MORTAR_SPEED=51;
-function mortarFacingYaw(m){const target=basePoint(m.team==='A'?'B':'A'),dx=target[0]-m.x,dz=target[1]-m.z;return Math.atan2(-dx,-dz)}
-function mortarAngleDelta(a,b){return Math.atan2(Math.sin(a-b),Math.cos(a-b))}
+
 // Ponto de saída calculado a partir do pivô e da ponta real do tubo paotong no geo.json.
 // Isso mantém o projétil alinhado com o cano, mesmo quando a elevação ou o azimute mudam.
 function mortarMuzzleTransform(m,yaw=m.yaw,elevation=m.elevation){
- const X=V(1,0,0),Y=V(0,1,0);
- const local=V(0,4.85379,.685).applyAxisAngle(X,-elevation).add(V(-.91605,18.42302,-1.85197));
- // A rotação move_paoguan acontece ao redor de seu pivô em [0, 3.2, 0].
- local.applyAxisAngle(X,Math.PI/2).applyAxisAngle(Y,yaw).add(V(0,3.2,0)).applyAxisAngle(Y,Math.PI);
- const direction=V(0,1,0).applyAxisAngle(X,-elevation).applyAxisAngle(X,Math.PI/2).applyAxisAngle(Y,yaw).applyAxisAngle(Y,Math.PI).normalize();
- const position=local.multiplyScalar(MORTAR_MODEL_SCALE).add(V(m.x,m.y,m.z));
+ // Boca do tubo no espaço do modelo (unidades Bedrock, X espelhado): hinge H=(0,3.2,0), ponta em z=-23.3 com eixo y=2.2.
+ // Elevar = girar +E em torno de X; depois o conjunto gira em yaw. Direção do tiro: (-sin yaw*cos E, sin E, -cos yaw*cos E).
+ const c=Math.cos(elevation),s=Math.sin(elevation),ly=2.2-3.2,lz=-23.3;
+ const py=3.2+ly*c-lz*s,pz=lz*c+ly*s;
+ const cy=Math.cos(yaw),sy=Math.sin(yaw);
+ const position=V(pz*sy,py,pz*cy).multiplyScalar(MORTAR_MODEL_SCALE).add(V(m.x,m.y,m.z));
+ const direction=V(-sy*c,s,-cy*c).normalize();
  return{position,direction};
 }
 function mortarTrajectoryInside(m,yaw,elevation,speed=MORTAR_SPEED){
